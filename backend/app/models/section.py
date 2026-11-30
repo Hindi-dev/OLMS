@@ -47,3 +47,16 @@ class SectionOfficial(Base):
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
 
     section = relationship("OrgSection", back_populates="officials")
+
+class OrgDesignation(Base):
+    __tablename__ = "org_designations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name_hi = Column(String(150), unique=True, nullable=False, index=True) # e.g. वरिष्ठ लेखापरीक्षा अधिकारी
+    name_en = Column(String(150), nullable=True) # e.g. Senior Audit Officer
+    code = Column(String(50), nullable=True)     # e.g. SAO
+    cadre_type = Column(String(50), nullable=True) # e.g. राजपत्रित / अराजपत्रित
+    display_order = Column(Integer, default=0, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+
+    created_at = Column(DateTime, default=datetime.utcnow)

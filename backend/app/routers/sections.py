@@ -4,10 +4,11 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from backend.app.database import get_db
-from backend.app.models.section import OrgSection, SectionOfficial
+from backend.app.models.section import OrgSection, SectionOfficial, OrgDesignation
 from backend.app.schemas.section import (
     SectionCreate, SectionUpdate, SectionResponse,
-    SectionOfficialCreate, SectionOfficialUpdate, SectionOfficialResponse
+    SectionOfficialCreate, SectionOfficialUpdate, SectionOfficialResponse,
+    DesignationCreate, DesignationResponse
 )
 
 router = APIRouter(prefix="/api/sections", tags=["Organization Sections"])
@@ -378,3 +379,55 @@ def seed_default_sections(db: Session = Depends(get_db)):
             
     db.commit()
     return db.query(OrgSection).order_by(OrgSection.display_order.asc()).all()
+
+OFFICIAL_AUDIT_DESIGNATIONS = [
+    {"name_hi": "आशुलिपिक", "name_en": "Stenographer", "code": "STENO", "display_order": 1},
+    {"name_hi": "कनिष्ठ अनुवाद अधिकारी", "name_en": "Junior Translation Officer", "code": "JTO", "display_order": 2},
+    {"name_hi": "कल्याण सहायक", "name_en": "Welfare Assistant", "code": "WELFARE-ASST", "display_order": 3},
+    {"name_hi": "डीईओ", "name_en": "Data Entry Operator", "code": "DEO", "display_order": 4},
+    {"name_hi": "पर्यवेक्षक", "name_en": "Supervisor", "code": "SUP", "display_order": 5},
+    {"name_hi": "बहुकार्यकर्मी", "name_en": "Multi-Tasking Staff (MTS)", "code": "MTS", "display_order": 6},
+    {"name_hi": "लिपिक", "name_en": "Clerk", "code": "CLERK", "display_order": 7},
+    {"name_hi": "लेखापरीक्षक", "name_en": "Auditor", "code": "AUD", "display_order": 8},
+    {"name_hi": "वरिष्ठ अनुवाद अधिकारी", "name_en": "Senior Translation Officer", "code": "STO", "display_order": 9},
+    {"name_hi": "वरिष्ठ लेखापरीक्षक", "name_en": "Senior Auditor", "code": "SR-AUD", "display_order": 10},
+    {"name_hi": "वरिष्ठ लेखापरीक्षा अधिकारी", "name_en": "Senior Audit Officer", "code": "SAO", "display_order": 11},
+    {"name_hi": "वरिष्ठ वैयक्तिक सचिव", "name_en": "Senior Private Secretary", "code": "SR-PS", "display_order": 12},
+    {"name_hi": "सहायक पर्यवेक्षक", "name_en": "Assistant Supervisor", "code": "ASST-SUP", "display_order": 13},
+    {"name_hi": "सहायक लेखापरीक्षा अधिकारी", "name_en": "Assistant Audit Officer", "code": "AAO", "display_order": 14},
+    {"name_hi": "स्टाफ कार ड्राइवर", "name_en": "Staff Car Driver", "code": "DRIVER", "display_order": 15},
+]
+
+@router.get("/designations/list", response_model=List[DesignationResponse])
+def get_designations(db: Session = Depends(get_db)):
+    """Returns official sanctioned designations, seeding defaults if empty."""
+    count = db.query(OrgDesignation).count()
+    if count == 0:
+        for item in OFFICIAL_AUDIT_DESIGNATIONS:
+            d = OrgDesignation(**item)
+            db.add(d)
+        db.commit()
+    return db.query(OrgDesignation).filter(
+        OrgDesignation.is_active == True
+    ).order_by(OrgDesignation.display_order.asc(), OrgDesignation.name_hi.asc()).all()
+
+@router.post("/designations/list", response_model=DesignationResponse)
+def create_designation(des_in: DesignationCreate, db: Session = Depends(get_db)):
+    clean_name = des_in.name_hi.strip()
+    existing = db.query(OrgDesignation).filter(OrgDesignation.name_hi == clean_name).first()
+    if existing:
+        return existing
+    d = OrgDesignation(**des_in.model_dump())
+    db.add(d)
+    db.commit()
+    db.refresh(d)
+    return d
+
+@router.delete("/designations/{id}")
+def delete_designation(id: int, db: Session = Depends(get_db)):
+    d = db.query(OrgDesignation).filter(OrgDesignation.id == id).first()
+    if not d:
+        raise HTTPException(status_code=404, detail="पदनाम नहीं मिला")
+    db.delete(d)
+    db.commit()
+    return {"message": "पदनाम हटा दिया गया"}

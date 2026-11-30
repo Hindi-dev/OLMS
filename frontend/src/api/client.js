@@ -114,5 +114,10 @@ export const api = {
   getSectionOfficials: (sectionId) => fetchApi(`/api/sections/${sectionId}/officials`),
   addSectionOfficial: (sectionId, data) => fetchApi(`/api/sections/${sectionId}/officials`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   updateSectionOfficial: (sectionId, officialId, data) => fetchApi(`/api/sections/${sectionId}/officials/${officialId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
-  deleteSectionOfficial: (sectionId, officialId) => fetchApi(`/api/sections/${sectionId}/officials/${officialId}`, { method: 'DELETE' })
+  deleteSectionOfficial: (sectionId, officialId) => fetchApi(`/api/sections/${sectionId}/officials/${officialId}`, { method: 'DELETE' }),
+
+  // Sanctioned Designations
+  getDesignations: () => fetchApi('/api/sections/designations/list'),
+  createDesignation: (data) => fetchApi('/api/sections/designations/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  deleteDesignation: (id) => fetchApi(`/api/sections/designations/${id}`, { method: 'DELETE' })
 };

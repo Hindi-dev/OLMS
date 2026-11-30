@@ -2,6 +2,30 @@ from pydantic import BaseModel, ConfigDict
 from typing import Optional, List
 from datetime import datetime
 
+class DesignationBase(BaseModel):
+    name_hi: str
+    name_en: Optional[str] = None
+    code: Optional[str] = None
+    cadre_type: Optional[str] = None
+    display_order: int = 0
+    is_active: bool = True
+
+class DesignationCreate(DesignationBase):
+    pass
+
+class DesignationUpdate(BaseModel):
+    name_hi: Optional[str] = None
+    name_en: Optional[str] = None
+    code: Optional[str] = None
+    cadre_type: Optional[str] = None
+    display_order: Optional[int] = None
+    is_active: Optional[bool] = None
+
+class DesignationResponse(DesignationBase):
+    id: int
+    created_at: datetime
+    model_config = ConfigDict(from_attributes=True)
+
 class SectionOfficialBase(BaseModel):
     name: str
     designation: Optional[str] = None

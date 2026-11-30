@@ -23,8 +23,27 @@ import {
   AlertCircle,
   Users,
   UserPlus,
-  Shield
+  Shield,
+  Briefcase
 } from 'lucide-react';
+
+const SANCTIONED_DESIGNATIONS = [
+  "आशुलिपिक",
+  "कनिष्ठ अनुवाद अधिकारी",
+  "कल्याण सहायक",
+  "डीईओ",
+  "पर्यवेक्षक",
+  "बहुकार्यकर्मी",
+  "लिपिक",
+  "लेखापरीक्षक",
+  "वरिष्ठ अनुवाद अधिकारी",
+  "वरिष्ठ लेखापरीक्षक",
+  "वरिष्ठ लेखापरीक्षा अधिकारी",
+  "वरिष्ठ वैयक्तिक सचिव",
+  "सहायक पर्यवेक्षक",
+  "सहायक लेखापरीक्षा अधिकारी",
+  "स्टाफ कार ड्राइवर"
+];
 
 export const SectionMaster = () => {
   const { t } = useLanguage();
@@ -32,6 +51,12 @@ export const SectionMaster = () => {
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [activeFilter, setActiveFilter] = useState('');
+
+  // Sanctioned Designations State
+  const [designations, setDesignations] = useState(SANCTIONED_DESIGNATIONS);
+  const [isDesignationsModalOpen, setIsDesignationsModalOpen] = useState(false);
+  const [newDesignationName, setNewDesignationName] = useState('');
+  const [designationSubmitting, setDesignationSubmitting] = useState(false);
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -44,7 +69,7 @@ export const SectionMaster = () => {
   const [activeSectionForOfficials, setActiveSectionForOfficials] = useState(null);
   const [newOfficialData, setNewOfficialData] = useState({
     name: '',
-    designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+    designation: 'सहायक लेखापरीक्षा अधिकारी',
     phone: '',
     email: '',
     role: 'Staff'
@@ -89,6 +114,21 @@ export const SectionMaster = () => {
       setLoading(false);
     }
   };
+
+  const loadDesignations = async () => {
+    try {
+      const data = await api.getDesignations();
+      if (data && data.length > 0) {
+        setDesignations(data.map(d => d.name_hi));
+      }
+    } catch (err) {
+      console.warn("Using default sanctioned designations:", err);
+    }
+  };
+
+  useEffect(() => {
+    loadDesignations();
+  }, []);
 
   useEffect(() => {
     loadSections();
@@ -155,7 +195,7 @@ export const SectionMaster = () => {
         ...prev.officials,
         {
           name: '',
-          designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+          designation: designations[0] || 'सहायक लेखापरीक्षा अधिकारी',
           role: 'Staff',
           phone: '',
           email: '',
@@ -185,12 +225,34 @@ export const SectionMaster = () => {
     setActiveSectionForOfficials(sec);
     setNewOfficialData({
       name: '',
-      designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+      designation: designations[0] || 'सहायक लेखापरीक्षा अधिकारी',
       phone: '',
       email: '',
       role: 'Staff'
     });
     setIsOfficialsModalOpen(true);
+  };
+
+  const handleCreateNewDesignation = async (e) => {
+    e.preventDefault();
+    if (!newDesignationName.trim()) {
+      alert("कृपया पदनाम दर्ज करें।");
+      return;
+    }
+    setDesignationSubmitting(true);
+    try {
+      await api.createDesignation({
+        name_hi: newDesignationName.trim(),
+        display_order: designations.length + 1
+      });
+      setNewDesignationName('');
+      await loadDesignations();
+      alert(`पदनाम '${newDesignationName.trim()}' सफलतापूर्वक जोड़ा गया!`);
+    } catch (err) {
+      alert("पदनाम जोड़ने में त्रुटि: " + err.message);
+    } finally {
+      setDesignationSubmitting(false);
+    }
   };
 
   const handleQuickAddOfficial = async (e) => {
@@ -303,6 +365,15 @@ export const SectionMaster = () => {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={() => setIsDesignationsModalOpen(true)}
+            className="flex items-center space-x-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 font-semibold px-3.5 py-2 rounded-lg text-xs shadow-sm transition cursor-pointer"
+            title="कार्यालयीन 15 स्वीकृत पदनामों की निर्देशिका देखें व नए पदनाम जोड़ें"
+          >
+            <Briefcase className="w-3.5 h-3.5 text-indigo-600" />
+            <span>स्वीकृत पदनाम ({designations.length})</span>
+          </button>
+
           <button
             onClick={handleSeedDefaults}
             disabled={isSeeding}
@@ -783,14 +854,19 @@ export const SectionMaster = () => {
                             placeholder="अधिकारी/कर्मचारी का नाम *"
                             className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
                           />
-                          <input
-                            type="text"
-                            list="audit-designations-list"
-                            value={off.designation}
+                          <select
+                            value={off.designation || ''}
                             onChange={(e) => handleUpdateOfficialRow(idx, 'designation', e.target.value)}
-                            placeholder="पदनाम (उदा. एएओ, लेखा परीक्षक)"
-                            className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
-                          />
+                            className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none bg-white font-medium"
+                          >
+                            <option value="" disabled>-- पदनाम चुनें --</option>
+                            {designations.map((d, dIdx) => (
+                              <option key={dIdx} value={d}>{d}</option>
+                            ))}
+                            {!designations.includes(off.designation) && off.designation && (
+                              <option value={off.designation}>{off.designation}</option>
+                            )}
+                          </select>
                           <input
                             type="text"
                             value={off.phone || ''}
@@ -959,16 +1035,21 @@ export const SectionMaster = () => {
 
                   <div>
                     <label className="block font-semibold text-slate-700 mb-1">
-                      पदनाम (Designation):
+                      पदनाम (Designation): *
                     </label>
-                    <input
-                      type="text"
-                      list="audit-designations-list"
-                      value={newOfficialData.designation}
+                    <select
+                      value={newOfficialData.designation || ''}
                       onChange={(e) => setNewOfficialData({...newOfficialData, designation: e.target.value})}
-                      placeholder="उदा. एएओ, वरिष्ठ लेखा परीक्षक"
-                      className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none bg-white"
-                    />
+                      className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none bg-white font-medium text-xs"
+                    >
+                      <option value="" disabled>-- पदनाम चुनें --</option>
+                      {designations.map((d, dIdx) => (
+                        <option key={dIdx} value={d}>{d}</option>
+                      ))}
+                      {!designations.includes(newOfficialData.designation) && newOfficialData.designation && (
+                        <option value={newOfficialData.designation}>{newOfficialData.designation}</option>
+                      )}
+                    </select>
                   </div>
 
                   <div>
@@ -1081,18 +1162,95 @@ export const SectionMaster = () => {
         </div>
       )}
 
-      {/* Datalist for common Audit Designations */}
+      {/* Designations Directory Modal */}
+      {isDesignationsModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+            {/* Header */}
+            <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron">
+              <div className="flex items-center space-x-2">
+                <Briefcase className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">
+                    कार्यालयीन स्वीकृत पदनाम निर्देशिका (Sanctioned Designations)
+                  </h3>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    लेखा परीक्षा कार्यालय के समस्त स्वीकृत 15 पदनाम संवर्ग
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsDesignationsModalOpen(false)}
+                className="text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Add New Designation Form */}
+              <form onSubmit={handleCreateNewDesignation} className="bg-slate-50 p-3 rounded-lg border border-slate-200 flex items-center gap-2">
+                <input
+                  type="text"
+                  required
+                  value={newDesignationName}
+                  onChange={(e) => setNewDesignationName(e.target.value)}
+                  placeholder="नया पदनाम दर्ज करें (उदा. कनिष्ठ लेखापरीक्षक)..."
+                  className="flex-1 p-2 border border-slate-300 rounded-lg text-xs bg-white focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  disabled={designationSubmitting}
+                  className="px-3.5 py-2 bg-rajbhasha-navy hover:bg-slate-800 text-white font-semibold rounded-lg text-xs flex items-center space-x-1 shadow transition disabled:opacity-50 cursor-pointer shrink-0"
+                >
+                  <Plus className="w-3.5 h-3.5 text-amber-400" />
+                  <span>{designationSubmitting ? 'जोड़ा जा रहा है...' : 'पदनाम जोड़ें'}</span>
+                </button>
+              </form>
+
+              {/* Designations Grid / Badges */}
+              <div>
+                <h4 className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                  <span>वर्तमान स्वीकृत पदनाम सूची ({designations.length}):</span>
+                  <span className="text-[10.5px] text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200 font-medium">
+                    100% स्वीकृत संवर्ग
+                  </span>
+                </h4>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  {designations.map((des, dIdx) => (
+                    <div 
+                      key={dIdx} 
+                      className="p-2.5 rounded-lg border border-slate-200 bg-white hover:border-indigo-300 hover:bg-indigo-50/30 transition flex items-center space-x-2"
+                    >
+                      <span className="w-6 h-6 rounded-full bg-slate-100 text-slate-700 font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
+                        {dIdx + 1}
+                      </span>
+                      <span className="font-devanagari font-bold text-slate-900 text-[12.5px] truncate">
+                        {des}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setIsDesignationsModalOpen(false)}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-lg text-xs transition cursor-pointer"
+              >
+                बंद करें (Close)
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Datalist for Sanctioned Designations */}
       <datalist id="audit-designations-list">
-        <option value="वरिष्ठ लेखा परीक्षा अधिकारी (एसएओ / SAO)" />
-        <option value="सहायक लेखा परीक्षा अधिकारी (एएओ / AAO)" />
-        <option value="पर्यवेक्षक (Supervisor)" />
-        <option value="वरिष्ठ लेखा परीक्षक (Senior Auditor)" />
-        <option value="लेखा परीक्षक (Auditor)" />
-        <option value="कनिष्ठ लेखा परीक्षक (Junior Auditor)" />
-        <option value="कार्यालय अधीक्षक (Office Superintendent)" />
-        <option value="डाटा एंट्री ऑपरेटर (DEO)" />
-        <option value="आशुलिपिक (Stenographer)" />
-        <option value="मल्टी टास्किंग स्टाफ (MTS)" />
+        {designations.map((d, dIdx) => (
+          <option key={dIdx} value={d} />
+        ))}
       </datalist>
 
     </div>
