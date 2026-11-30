@@ -96,5 +96,17 @@ export const api = {
   getEmailConfig: () => fetchApi('/api/email/config'),
   saveEmailConfig: (data) => fetchApi('/api/email/config', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   testEmailConnection: (data = {}) => fetchApi('/api/email/test', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
-  syncEmailDak: () => fetchApi('/api/email/sync', { method: 'POST' })
+  syncEmailDak: () => fetchApi('/api/email/sync', { method: 'POST' }),
+
+  // Organization Sections Master
+  getSections: (params = '') => {
+    let p = params || '';
+    if (p.startsWith('/')) p = p.slice(1);
+    return fetchApi(`/api/sections/${p}`);
+  },
+  getSectionDetail: (id) => fetchApi(`/api/sections/${id}`),
+  createSection: (data) => fetchApi('/api/sections/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  updateSection: (id, data) => fetchApi(`/api/sections/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  deleteSection: (id) => fetchApi(`/api/sections/${id}`, { method: 'DELETE' }),
+  seedDefaultSections: () => fetchApi('/api/sections/seed-defaults', { method: 'POST' })
 };

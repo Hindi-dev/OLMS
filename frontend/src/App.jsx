@@ -12,6 +12,7 @@ import { TrainingRoster } from './pages/TrainingRoster';
 import { TranslationArchive } from './pages/TranslationArchive';
 import { MeetingATR } from './pages/MeetingATR';
 import { PolicyCompliance } from './pages/PolicyCompliance';
+import { SectionMaster } from './pages/SectionMaster';
 
 function MainApp() {
   const [currentTab, setCurrentTab] = useState('dashboard');
@@ -33,6 +34,8 @@ function MainApp() {
         return <MeetingATR />;
       case 'compliance':
         return <PolicyCompliance />;
+      case 'sections':
+        return <SectionMaster />;
       default:
         return <Dashboard setActiveTab={setCurrentTab} />;
     }

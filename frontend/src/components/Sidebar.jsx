@@ -8,6 +8,7 @@ import {
   BookOpen, 
   Users, 
   Award,
+  Building2,
   ChevronRight
 } from 'lucide-react';
 
@@ -18,6 +19,7 @@ export const Sidebar = ({ currentTab, setCurrentTab }) => {
     { id: 'dashboard', label: t('dashboard'), icon: LayoutDashboard },
     { id: 'converter', label: t('docConverter'), icon: FileText, badge: 'PDF→DOCX' },
     { id: 'dak', label: t('dakTracker'), icon: Mail },
+    { id: 'sections', label: t('sectionsMaster'), icon: Building2 },
     { id: 'training', label: t('trainingRoster'), icon: GraduationCap },
     { id: 'translation', label: t('translationArchive'), icon: BookOpen },
     { id: 'meetings', label: t('meetingAtr'), icon: Users },

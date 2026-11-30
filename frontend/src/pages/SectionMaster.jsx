@@ -1,0 +1,584 @@
+import React, { useState, useEffect } from 'react';
+import { api } from '../api/client';
+import { useLanguage } from '../context/LanguageContext';
+import { 
+  Building2, 
+  Plus, 
+  Search, 
+  Edit3, 
+  Trash2, 
+  CheckCircle2, 
+  XCircle, 
+  Sparkles, 
+  RefreshCw, 
+  X, 
+  Check, 
+  Mail, 
+  Phone, 
+  MapPin, 
+  User, 
+  Layers,
+  AlertCircle
+} from 'lucide-react';
+
+export const SectionMaster = () => {
+  const { t } = useLanguage();
+  const [sections, setSections] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [activeFilter, setActiveFilter] = useState('');
+  
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingSection, setEditingSection] = useState(null);
+  const [formSubmitting, setFormSubmitting] = useState(false);
+  const [isSeeding, setIsSeeding] = useState(false);
+  
+  // Form State
+  const [formData, setFormData] = useState({
+    name_hi: '',
+    name_en: '',
+    section_code: '',
+    head_officer: '',
+    email: '',
+    phone: '',
+    room_no: '',
+    description: '',
+    is_active: true,
+    display_order: 0
+  });
+
+  const loadSections = async () => {
+    setLoading(true);
+    try {
+      let queryParams = [];
+      if (searchQuery.trim()) queryParams.push(`search=${encodeURIComponent(searchQuery.trim())}`);
+      if (activeFilter !== '') queryParams.push(`is_active=${activeFilter}`);
+      const qs = queryParams.length ? `?${queryParams.join('&')}` : '';
+      const data = await api.getSections(qs);
+      setSections(data);
+    } catch (err) {
+      console.error("Failed to load sections:", err);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadSections();
+  }, [activeFilter]);
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    loadSections();
+  };
+
+  const handleOpenAddModal = () => {
+    setEditingSection(null);
+    setFormData({
+      name_hi: '',
+      name_en: '',
+      section_code: '',
+      head_officer: '',
+      email: '',
+      phone: '',
+      room_no: '',
+      description: '',
+      is_active: true,
+      display_order: sections.length + 1
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleOpenEditModal = (sec) => {
+    setEditingSection(sec);
+    setFormData({
+      name_hi: sec.name_hi || '',
+      name_en: sec.name_en || '',
+      section_code: sec.section_code || '',
+      head_officer: sec.head_officer || '',
+      email: sec.email || '',
+      phone: sec.phone || '',
+      room_no: sec.room_no || '',
+      description: sec.description || '',
+      is_active: sec.is_active,
+      display_order: sec.display_order || 0
+    });
+    setIsModalOpen(true);
+  };
+
+  const handleSaveSection = async (e) => {
+    e.preventDefault();
+    if (!formData.name_hi.trim()) {
+      alert("कृपया अनुभाग का हिंदी नाम दर्ज करें।");
+      return;
+    }
+    setFormSubmitting(true);
+    try {
+      if (editingSection) {
+        await api.updateSection(editingSection.id, formData);
+      } else {
+        await api.createSection(formData);
+      }
+      setIsModalOpen(false);
+      loadSections();
+    } catch (err) {
+      alert("अनुभाग सुरक्षित करने में त्रुटि: " + err.message);
+    } finally {
+      setFormSubmitting(false);
+    }
+  };
+
+  const handleDeleteSection = async (sec) => {
+    if (!window.confirm(`क्या आप निश्चित रूप से अनुभाग '${sec.name_hi}' को हटाना चाहते हैं?`)) {
+      return;
+    }
+    try {
+      await api.deleteSection(sec.id);
+      loadSections();
+    } catch (err) {
+      alert("अनुभाग हटाने में त्रुटि: " + err.message);
+    }
+  };
+
+  const handleSeedDefaults = async () => {
+    if (!window.confirm("क्या आप मानक केंद्रीय सरकारी अनुभागों (प्रशासन, लेखा, स्थापना, राजभाषा, सतर्कता आदि) को स्वतः जोड़ना चाहते हैं?")) {
+      return;
+    }
+    setIsSeeding(true);
+    try {
+      await api.seedDefaultSections();
+      loadSections();
+      alert("मानक सरकारी अनुभाग सफलतापूर्वक जोड़े गए!");
+    } catch (err) {
+      alert("अनुभाग जोड़ने में त्रुटि: " + err.message);
+    } finally {
+      setIsSeeding(false);
+    }
+  };
+
+  const activeCount = sections.filter(s => s.is_active).length;
+  const officersCount = sections.filter(s => s.head_officer && s.head_officer.trim()).length;
+
+  return (
+    <div className="space-y-6">
+      
+      {/* Top Header */}
+      <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
+            <Building2 className="w-5 h-5 text-rajbhasha-navy" />
+            <span>अनुभाग एवं प्रभाग प्रबंधन (Sections & Divisions Master)</span>
+          </h2>
+          <p className="text-xs text-slate-500 mt-1">
+            मंत्रालय / विभाग के समस्त प्रशासनिक अनुभागों, प्रभागों एवं अनुभाग प्रभारियों की केंद्रीय निर्देशिका।
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            onClick={handleSeedDefaults}
+            disabled={isSeeding}
+            className="flex items-center space-x-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-3.5 py-2 rounded-lg text-xs shadow-sm transition disabled:opacity-50"
+            title="प्रशासन, लेखा, स्थापना, राजभाषा, सतर्कता आदि मानक अनुभाग स्वतः जोड़ें"
+          >
+            <Sparkles className={`w-3.5 h-3.5 text-amber-600 ${isSeeding ? 'animate-spin' : ''}`} />
+            <span>{isSeeding ? 'जोड़ा जा रहा है...' : 'मानक अनुभाग जोड़ें (Seed Defaults)'}</span>
+          </button>
+
+          <button
+            onClick={handleOpenAddModal}
+            className="flex items-center space-x-1.5 bg-rajbhasha-navy hover:bg-slate-800 text-white font-semibold px-4 py-2 rounded-lg text-xs shadow transition"
+          >
+            <Plus className="w-4 h-4 text-amber-400" />
+            <span>नया अनुभाग जोड़ें</span>
+          </button>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">कुल अनुभाग (Total Sections)</p>
+            <h3 className="text-2xl font-bold text-slate-900 mt-1">{sections.length}</h3>
+          </div>
+          <div className="w-10 h-10 bg-blue-50 text-blue-700 rounded-lg flex items-center justify-center">
+            <Layers className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">सक्रिय अनुभाग (Active)</p>
+            <h3 className="text-2xl font-bold text-emerald-700 mt-1">{activeCount}</h3>
+          </div>
+          <div className="w-10 h-10 bg-emerald-50 text-emerald-700 rounded-lg flex items-center justify-center">
+            <CheckCircle2 className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">नामित प्रभारी (Officers Assigned)</p>
+            <h3 className="text-2xl font-bold text-amber-600 mt-1">{officersCount}</h3>
+          </div>
+          <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
+            <User className="w-5 h-5" />
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
+          <div>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">डाक व रोस्टर में उपयोग</p>
+            <h3 className="text-xs font-bold text-slate-700 mt-2">100% स्वतः ड्रॉपडाउन लिंक्ड</h3>
+          </div>
+          <div className="w-10 h-10 bg-purple-50 text-purple-700 rounded-lg flex items-center justify-center">
+            <Building2 className="w-5 h-5" />
+          </div>
+        </div>
+      </div>
+
+      {/* Filter and Search Bar */}
+      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+        <form onSubmit={handleSearchSubmit} className="relative w-full sm:w-80">
+          <input
+            type="text"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="अनुभाग का नाम, कोड या प्रभारी से खोजें..."
+            className="w-full pl-8 pr-3 py-2 rounded-lg border border-slate-300 focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+          />
+          <Search className="w-4 h-4 text-slate-400 absolute left-2.5 top-2.5" />
+        </form>
+
+        <div className="flex items-center space-x-3 w-full sm:w-auto justify-end">
+          <div className="flex items-center space-x-1.5">
+            <span className="text-slate-500 font-medium">स्थिति:</span>
+            <select
+              value={activeFilter}
+              onChange={(e) => setActiveFilter(e.target.value)}
+              className="py-1.5 px-2.5 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none"
+            >
+              <option value="">सभी (All)</option>
+              <option value="true">केवल सक्रिय (Active Only)</option>
+              <option value="false">निष्क्रिय (Inactive)</option>
+            </select>
+          </div>
+
+          <button
+            onClick={loadSections}
+            disabled={loading}
+            className="p-2 border border-slate-300 rounded-lg hover:bg-slate-50 text-slate-600 transition"
+            title="रिफ्रेश करें"
+          >
+            <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+          </button>
+        </div>
+      </div>
+
+      {/* Sections Table */}
+      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-slate-600">
+            <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
+              <tr>
+                <th className="px-4 py-3 w-12 text-center">क्र.सं.</th>
+                <th className="px-4 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
+                <th className="px-4 py-3">अनुभाग कोड</th>
+                <th className="px-4 py-3">अनुभाग प्रभारी / पदनाम</th>
+                <th className="px-4 py-3">स्थान / कमरा सं.</th>
+                <th className="px-4 py-3">संपर्क / ईमेल</th>
+                <th className="px-4 py-3 text-center">स्थिति</th>
+                <th className="px-4 py-3 text-right">कार्रवाई</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100">
+              {loading ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
+                </tr>
+              ) : sections.length === 0 ? (
+                <tr>
+                  <td colSpan={8} className="px-4 py-12 text-center">
+                    <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                    <p className="text-sm font-semibold text-slate-700">अभी तक कोई अनुभाग दर्ज नहीं किया गया है</p>
+                    <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                      आप ऊपर दिए गए <strong>"मानक अनुभाग जोड़ें"</strong> बटन पर क्लिक करके सामान्य सरकारी अनुभागों को एक क्लिक में जोड़ सकते हैं।
+                    </p>
+                    <button
+                      onClick={handleSeedDefaults}
+                      className="mt-3 inline-flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white font-medium px-4 py-2 rounded-lg text-xs shadow transition"
+                    >
+                      <Sparkles className="w-3.5 h-3.5" />
+                      <span>मानक सरकारी अनुभाग अभी जोड़ें</span>
+                    </button>
+                  </td>
+                </tr>
+              ) : (
+                sections.map((sec, idx) => (
+                  <tr key={sec.id} className="hover:bg-slate-50/80 transition">
+                    <td className="px-4 py-3 text-center text-slate-400 font-mono">
+                      {idx + 1}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="font-bold text-slate-900 font-devanagari text-[13px]">{sec.name_hi}</div>
+                      {sec.name_en && (
+                        <div className="text-[11px] text-slate-500 italic mt-0.5">{sec.name_en}</div>
+                      )}
+                      {sec.description && (
+                        <div className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">{sec.description}</div>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sec.section_code ? (
+                        <span className="font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200">
+                          {sec.section_code}
+                        </span>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sec.head_officer ? (
+                        <div className="flex items-center space-x-1.5">
+                          <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                          <span className="font-medium text-slate-800">{sec.head_officer}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sec.room_no ? (
+                        <div className="flex items-center space-x-1.5 text-slate-600">
+                          <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
+                          <span>{sec.room_no}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400">-</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      <div className="space-y-0.5 text-[11px]">
+                        {sec.email && (
+                          <div className="flex items-center space-x-1 text-slate-600 truncate max-w-[180px]">
+                            <Mail className="w-3 h-3 text-blue-500 shrink-0" />
+                            <span className="truncate">{sec.email}</span>
+                          </div>
+                        )}
+                        {sec.phone && (
+                          <div className="flex items-center space-x-1 text-slate-600">
+                            <Phone className="w-3 h-3 text-emerald-500 shrink-0" />
+                            <span>{sec.phone}</span>
+                          </div>
+                        )}
+                        {!sec.email && !sec.phone && <span className="text-slate-400">-</span>}
+                      </div>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
+                        sec.is_active
+                          ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                          : 'bg-rose-50 text-rose-700 border-rose-200'
+                      }`}>
+                        {sec.is_active ? 'सक्रिय (Active)' : 'निष्क्रिय'}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-right">
+                      <div className="flex items-center justify-end space-x-2">
+                        <button
+                          onClick={() => handleOpenEditModal(sec)}
+                          className="p-1.5 text-slate-500 hover:text-rajbhasha-navy hover:bg-slate-100 rounded transition"
+                          title="संशोधित करें"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                        </button>
+                        <button
+                          onClick={() => handleDeleteSection(sec)}
+                          className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition"
+                          title="हटाएं"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {/* Modal: Add / Edit Section */}
+      {isModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+            
+            {/* Header */}
+            <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron">
+              <div className="flex items-center space-x-2">
+                <Building2 className="w-5 h-5 text-amber-300" />
+                <h3 className="font-bold text-sm text-white">
+                  {editingSection ? 'अनुभाग विवरण संशोधित करें' : 'नया अनुभाग पंजीकृत करें'}
+                </h3>
+              </div>
+              <button onClick={() => setIsModalOpen(false)} className="text-slate-300 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Form */}
+            <form onSubmit={handleSaveSection} className="p-5 space-y-4 overflow-y-auto flex-1">
+              
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  अनुभाग का नाम (हिंदी में): *
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={formData.name_hi}
+                  onChange={(e) => setFormData({...formData, name_hi: e.target.value})}
+                  placeholder="उदा. प्रशासन अनुभाग, सतर्कता प्रकोष्ठ"
+                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-devanagari text-[13px]"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  अनुभाग का नाम (अंग्रेजी में / English Name):
+                </label>
+                <input
+                  type="text"
+                  value={formData.name_en}
+                  onChange={(e) => setFormData({...formData, name_en: e.target.value})}
+                  placeholder="e.g. Administration Section, Vigilance Cell"
+                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    अनुभाग कोड (Section Code):
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.section_code}
+                    onChange={(e) => setFormData({...formData, section_code: e.target.value.toUpperCase()})}
+                    placeholder="उदा. ADMIN, ESTT, OL"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-mono uppercase"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    अनुभाग प्रभारी / पदनाम:
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.head_officer}
+                    onChange={(e) => setFormData({...formData, head_officer: e.target.value})}
+                    placeholder="उदा. अवर सचिव (प्रशासन) / US"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    कमरा सं. / कार्यालय स्थल:
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.room_no}
+                    onChange={(e) => setFormData({...formData, room_no: e.target.value})}
+                    placeholder="उदा. कमरा सं. 104, द्वितीय तल"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    दूरभाष / फोन / इंटरकॉम:
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.phone}
+                    onChange={(e) => setFormData({...formData, phone: e.target.value})}
+                    placeholder="उदा. 011-2309XXXX, एक्स. 204"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  विभागीय ईमेल (Official Email):
+                </label>
+                <input
+                  type="email"
+                  value={formData.email}
+                  onChange={(e) => setFormData({...formData, email: e.target.value})}
+                  placeholder="उदा. admin-section@nic.in"
+                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">
+                  संक्षिप्त कार्य विवरण / टिप्पणी:
+                </label>
+                <textarea
+                  rows={2}
+                  value={formData.description}
+                  onChange={(e) => setFormData({...formData, description: e.target.value})}
+                  placeholder="अनुभाग के मुख्य कार्य या दायित्व..."
+                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                />
+              </div>
+
+              <div className="flex items-center space-x-2 pt-1">
+                <input
+                  type="checkbox"
+                  id="is_active_check"
+                  checked={formData.is_active}
+                  onChange={(e) => setFormData({...formData, is_active: e.target.checked})}
+                  className="rounded border-slate-300 text-rajbhasha-navy focus:ring-rajbhasha-navy"
+                />
+                <label htmlFor="is_active_check" className="font-semibold text-slate-700 cursor-pointer">
+                  सक्रिय अनुभाग (Active Section)
+                </label>
+              </div>
+
+              {/* Form Buttons */}
+              <div className="pt-3 flex justify-end space-x-2 border-t border-slate-200">
+                <button
+                  type="button"
+                  onClick={() => setIsModalOpen(false)}
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 font-medium"
+                >
+                  रद्द करें
+                </button>
+                <button
+                  type="submit"
+                  disabled={formSubmitting}
+                  className="px-5 py-2 bg-rajbhasha-navy text-white rounded-lg hover:bg-slate-800 font-semibold flex items-center gap-1.5 shadow disabled:opacity-50"
+                >
+                  <Check className="w-4 h-4 text-emerald-400" />
+                  <span>{formSubmitting ? 'सुरक्षित हो रहा है...' : 'सुरक्षित करें'}</span>
+                </button>
+              </div>
+
+            </form>
+
+          </div>
+        </div>
+      )}
+
+    </div>
+  );
+};

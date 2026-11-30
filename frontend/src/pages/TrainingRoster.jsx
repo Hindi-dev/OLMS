@@ -36,6 +36,7 @@ export const TrainingRoster = () => {
   const [isEmpModalOpen, setIsEmpModalOpen] = useState(false);
   const [isNomModalOpen, setIsNomModalOpen] = useState(false);
   const [selectedEmpForNom, setSelectedEmpForNom] = useState(null);
+  const [sectionsList, setSectionsList] = useState([]);
 
   // Bulk Import state
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -76,16 +77,18 @@ export const TrainingRoster = () => {
       if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
       const qs = params.length ? `?${params.join('&')}` : '';
 
-      const [empList, courseList, nomList, summary] = await Promise.all([
+      const [empList, courseList, nomList, summary, secList] = await Promise.all([
         api.getEmployees(qs),
         api.getCourses(),
         api.getNominations(),
-        api.getRosterSummary()
+        api.getRosterSummary(),
+        api.getSections('?is_active=true').catch(() => [])
       ]);
       setEmployees(empList);
       setCourses(courseList);
       setNominations(nomList);
       setRosterSummary(summary);
+      setSectionsList(secList || []);
     } catch (err) {
       console.error(err);
     } finally {
@@ -495,15 +498,21 @@ export const TrainingRoster = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">विभाग (Department): *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">विभाग / अनुभाग (Department / Section): *</label>
                   <input
                     type="text"
                     required
+                    list="employee-sections-list"
                     value={empForm.department}
                     onChange={(e) => setEmpForm({...empForm, department: e.target.value})}
-                    placeholder="उदा. स्थापना शाखा"
+                    placeholder="उदा. प्रशासन अनुभाग, स्थापना शाखा"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
+                  <datalist id="employee-sections-list">
+                    {sectionsList.map(s => (
+                      <option key={s.id} value={s.name_hi}>{s.name_en ? `${s.name_en} (${s.section_code || ''})` : ''}</option>
+                    ))}
+                  </datalist>
                 </div>
               </div>
 

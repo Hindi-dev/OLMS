@@ -67,6 +67,7 @@ export const DakTracker = () => {
   const [showPassword, setShowPassword] = useState(false);
   const emlInputRef = useRef(null);
   const [isImportingEml, setIsImportingEml] = useState(false);
+  const [sectionsList, setSectionsList] = useState([]);
 
   // New Dak form
   const [newDak, setNewDak] = useState({
@@ -121,6 +122,7 @@ export const DakTracker = () => {
   useEffect(() => {
     loadDak();
     loadEmailConfig();
+    api.getSections('?is_active=true').then(data => setSectionsList(data || [])).catch(() => {});
   }, [statusFilter, priorityFilter]);
 
   const handleSearchSubmit = (e) => {
@@ -603,14 +605,20 @@ export const DakTracker = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">प्रेषक विभाग / मंत्रालय:</label>
+                  <label className="block font-semibold text-slate-700 mb-1">प्रेषक विभाग / अनुभाग:</label>
                   <input
                     type="text"
+                    list="registered-sections-list"
                     value={newDak.sender_department}
                     onChange={(e) => setNewDak({...newDak, sender_department: e.target.value})}
-                    placeholder="उदा. गृह मंत्रालय, राजभाषा विभाग"
+                    placeholder="उदा. प्रशासन अनुभाग, गृह मंत्रालय"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
+                  <datalist id="registered-sections-list">
+                    {sectionsList.map(s => (
+                      <option key={s.id} value={s.name_hi}>{s.name_en ? `${s.name_en} (${s.section_code || ''})` : s.section_code || ''}</option>
+                    ))}
+                  </datalist>
                 </div>
               </div>
 
@@ -626,7 +634,7 @@ export const DakTracker = () => {
                 />
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">श्रेणी (Category):</label>
                   <select
@@ -644,11 +652,23 @@ export const DakTracker = () => {
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">निस्तारण लक्ष्य तिथि (Target Date):</label>
+                  <label className="block font-semibold text-slate-700 mb-1">निस्तारण लक्ष्य तिथि:</label>
                   <input
                     type="date"
                     value={newDak.target_date}
                     onChange={(e) => setNewDak({...newDak, target_date: e.target.value})}
+                    className="w-full p-2 border border-slate-300 rounded-lg"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">आवंटित अनुभाग / अधिकारी:</label>
+                  <input
+                    type="text"
+                    list="registered-sections-list"
+                    value={newDak.assigned_to}
+                    onChange={(e) => setNewDak({...newDak, assigned_to: e.target.value})}
+                    placeholder="उदा. राजभाषा प्रकोष्ठ"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
                 </div>

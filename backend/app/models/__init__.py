@@ -6,6 +6,7 @@ from backend.app.models.meeting import OlicMeeting, MeetingAgenda, MeetingResolu
 from backend.app.models.compliance import QprSubmission, QprSection33Item
 from backend.app.models.policy_document import PolicyDocument
 from backend.app.models.email_config import GovEmailConfig
+from backend.app.models.section import OrgSection
 
 __all__ = [
     "DakRecord",
@@ -23,5 +24,6 @@ __all__ = [
     "QprSubmission",
     "QprSection33Item",
     "PolicyDocument",
-    "GovEmailConfig"
+    "GovEmailConfig",
+    "OrgSection"
 ]
