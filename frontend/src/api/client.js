@@ -108,5 +108,11 @@ export const api = {
   createSection: (data) => fetchApi('/api/sections/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   updateSection: (id, data) => fetchApi(`/api/sections/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   deleteSection: (id) => fetchApi(`/api/sections/${id}`, { method: 'DELETE' }),
-  seedDefaultSections: () => fetchApi('/api/sections/seed-defaults', { method: 'POST' })
+  seedDefaultSections: () => fetchApi('/api/sections/seed-defaults', { method: 'POST' }),
+
+  // Section Officials / Personnel
+  getSectionOfficials: (sectionId) => fetchApi(`/api/sections/${sectionId}/officials`),
+  addSectionOfficial: (sectionId, data) => fetchApi(`/api/sections/${sectionId}/officials`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  updateSectionOfficial: (sectionId, officialId, data) => fetchApi(`/api/sections/${sectionId}/officials/${officialId}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  deleteSectionOfficial: (sectionId, officialId) => fetchApi(`/api/sections/${sectionId}/officials/${officialId}`, { method: 'DELETE' })
 };

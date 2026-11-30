@@ -4,9 +4,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import or_
 
 from backend.app.database import get_db
-from backend.app.models.section import OrgSection
+from backend.app.models.section import OrgSection, SectionOfficial
 from backend.app.schemas.section import (
-    SectionCreate, SectionUpdate, SectionResponse
+    SectionCreate, SectionUpdate, SectionResponse,
+    SectionOfficialCreate, SectionOfficialUpdate, SectionOfficialResponse
 )
 
 router = APIRouter(prefix="/api/sections", tags=["Organization Sections"])
@@ -207,7 +208,9 @@ def get_sections(
                 OrgSection.section_code.ilike(search_fmt),
                 OrgSection.head_officer.ilike(search_fmt),
                 OrgSection.sao_name.ilike(search_fmt),
-                OrgSection.aao_name.ilike(search_fmt)
+                OrgSection.aao_name.ilike(search_fmt),
+                OrgSection.officials.any(SectionOfficial.name.ilike(search_fmt)),
+                OrgSection.officials.any(SectionOfficial.designation.ilike(search_fmt))
             )
         )
     return query.order_by(OrgSection.display_order.asc(), OrgSection.name_hi.asc()).all()
@@ -224,11 +227,31 @@ def create_section(section_in: SectionCreate, db: Session = Depends(get_db)):
                 detail=f"अनुभाग कोड '{section_in.section_code}' पहले से दर्ज है।"
             )
             
-    section = OrgSection(**section_in.model_dump())
+    data = section_in.model_dump()
+    officials_data = data.pop("officials", None)
+
+    section = OrgSection(**data)
     if section.section_code:
         section.section_code = section.section_code.strip().upper()
         
     db.add(section)
+    db.flush()
+
+    if officials_data:
+        for idx, off in enumerate(officials_data):
+            if off.get("name") and off["name"].strip():
+                official = SectionOfficial(
+                    section_id=section.id,
+                    name=off["name"].strip(),
+                    designation=off.get("designation"),
+                    role=off.get("role") or "Staff",
+                    phone=off.get("phone"),
+                    email=off.get("email"),
+                    display_order=off.get("display_order", idx + 1),
+                    is_active=off.get("is_active", True)
+                )
+                db.add(official)
+
     db.commit()
     db.refresh(section)
     return section
@@ -247,6 +270,8 @@ def update_section(id: int, section_up: SectionUpdate, db: Session = Depends(get
         raise HTTPException(status_code=404, detail="अनुभाग नहीं मिला")
         
     update_data = section_up.model_dump(exclude_unset=True)
+    officials_data = update_data.pop("officials", None)
+
     if "section_code" in update_data and update_data["section_code"]:
         update_data["section_code"] = update_data["section_code"].strip().upper()
         existing = db.query(OrgSection).filter(
@@ -259,6 +284,22 @@ def update_section(id: int, section_up: SectionUpdate, db: Session = Depends(get
     for field, val in update_data.items():
         setattr(sec, field, val)
         
+    if officials_data is not None:
+        db.query(SectionOfficial).filter(SectionOfficial.section_id == id).delete()
+        for idx, off in enumerate(officials_data):
+            if off.get("name") and off["name"].strip():
+                official = SectionOfficial(
+                    section_id=id,
+                    name=off["name"].strip(),
+                    designation=off.get("designation"),
+                    role=off.get("role") or "Staff",
+                    phone=off.get("phone"),
+                    email=off.get("email"),
+                    display_order=off.get("display_order", idx + 1),
+                    is_active=off.get("is_active", True)
+                )
+                db.add(official)
+
     db.commit()
     db.refresh(sec)
     return sec
@@ -272,6 +313,52 @@ def delete_section(id: int, db: Session = Depends(get_db)):
     db.delete(sec)
     db.commit()
     return {"message": f"अनुभाग '{sec.name_hi}' सफलतापूर्वक हटा दिया गया।"}
+
+@router.get("/{id}/officials", response_model=List[SectionOfficialResponse])
+def get_section_officials(id: int, db: Session = Depends(get_db)):
+    sec = db.query(OrgSection).filter(OrgSection.id == id).first()
+    if not sec:
+        raise HTTPException(status_code=404, detail="अनुभाग नहीं मिला")
+    return db.query(SectionOfficial).filter(
+        SectionOfficial.section_id == id
+    ).order_by(SectionOfficial.display_order.asc(), SectionOfficial.id.asc()).all()
+
+@router.post("/{id}/officials", response_model=SectionOfficialResponse)
+def add_section_official(id: int, official_in: SectionOfficialCreate, db: Session = Depends(get_db)):
+    sec = db.query(OrgSection).filter(OrgSection.id == id).first()
+    if not sec:
+        raise HTTPException(status_code=404, detail="अनुभाग नहीं मिला")
+    official = SectionOfficial(section_id=id, **official_in.model_dump())
+    db.add(official)
+    db.commit()
+    db.refresh(official)
+    return official
+
+@router.put("/{id}/officials/{official_id}", response_model=SectionOfficialResponse)
+def update_section_official(id: int, official_id: int, official_up: SectionOfficialUpdate, db: Session = Depends(get_db)):
+    official = db.query(SectionOfficial).filter(
+        SectionOfficial.id == official_id,
+        SectionOfficial.section_id == id
+    ).first()
+    if not official:
+        raise HTTPException(status_code=404, detail="अधिकारी विवरण नहीं मिला")
+    for field, val in official_up.model_dump(exclude_unset=True).items():
+        setattr(official, field, val)
+    db.commit()
+    db.refresh(official)
+    return official
+
+@router.delete("/{id}/officials/{official_id}")
+def delete_section_official(id: int, official_id: int, db: Session = Depends(get_db)):
+    official = db.query(SectionOfficial).filter(
+        SectionOfficial.id == official_id,
+        SectionOfficial.section_id == id
+    ).first()
+    if not official:
+        raise HTTPException(status_code=404, detail="अधिकारी विवरण नहीं मिला")
+    db.delete(official)
+    db.commit()
+    return {"message": "अधिकारी विवरण सफलतापूर्वक हटा दिया गया।"}
 
 @router.post("/seed-defaults", response_model=List[SectionResponse])
 def seed_default_sections(db: Session = Depends(get_db)):

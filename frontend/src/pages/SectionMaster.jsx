@@ -20,7 +20,10 @@ import {
   UserCheck,
   Award,
   Layers,
-  AlertCircle
+  AlertCircle,
+  Users,
+  UserPlus,
+  Shield
 } from 'lucide-react';
 
 export const SectionMaster = () => {
@@ -35,6 +38,18 @@ export const SectionMaster = () => {
   const [editingSection, setEditingSection] = useState(null);
   const [formSubmitting, setFormSubmitting] = useState(false);
   const [isSeeding, setIsSeeding] = useState(false);
+
+  // Dedicated Officials Quick Modal state
+  const [isOfficialsModalOpen, setIsOfficialsModalOpen] = useState(false);
+  const [activeSectionForOfficials, setActiveSectionForOfficials] = useState(null);
+  const [newOfficialData, setNewOfficialData] = useState({
+    name: '',
+    designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+    phone: '',
+    email: '',
+    role: 'Staff'
+  });
+  const [officialActionLoading, setOfficialActionLoading] = useState(false);
   
   // Form State
   const [formData, setFormData] = useState({
@@ -49,7 +64,8 @@ export const SectionMaster = () => {
     room_no: '',
     description: '',
     is_active: true,
-    display_order: 0
+    display_order: 0,
+    officials: []
   });
 
   const loadSections = async () => {
@@ -61,6 +77,12 @@ export const SectionMaster = () => {
       const qs = queryParams.length ? `?${queryParams.join('&')}` : '';
       const data = await api.getSections(qs);
       setSections(data);
+
+      // Keep activeSectionForOfficials in sync if open
+      if (activeSectionForOfficials) {
+        const refreshed = data.find(s => s.id === activeSectionForOfficials.id);
+        if (refreshed) setActiveSectionForOfficials(refreshed);
+      }
     } catch (err) {
       console.error("Failed to load sections:", err);
     } finally {
@@ -91,7 +113,8 @@ export const SectionMaster = () => {
       room_no: '',
       description: '',
       is_active: true,
-      display_order: sections.length + 1
+      display_order: sections.length + 1,
+      officials: []
     });
     setIsModalOpen(true);
   };
@@ -110,9 +133,103 @@ export const SectionMaster = () => {
       room_no: sec.room_no || '',
       description: sec.description || '',
       is_active: sec.is_active,
-      display_order: sec.display_order || 0
+      display_order: sec.display_order || 0,
+      officials: (sec.officials || []).map(o => ({
+        id: o.id,
+        name: o.name || '',
+        designation: o.designation || '',
+        role: o.role || 'Staff',
+        phone: o.phone || '',
+        email: o.email || '',
+        display_order: o.display_order || 0
+      }))
     });
     setIsModalOpen(true);
+  };
+
+  // Helper methods for dynamic official rows in Section Edit Modal
+  const handleAddOfficialRow = () => {
+    setFormData(prev => ({
+      ...prev,
+      officials: [
+        ...prev.officials,
+        {
+          name: '',
+          designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+          role: 'Staff',
+          phone: '',
+          email: '',
+          display_order: prev.officials.length + 1
+        }
+      ]
+    }));
+  };
+
+  const handleUpdateOfficialRow = (index, field, value) => {
+    setFormData(prev => {
+      const updated = [...prev.officials];
+      updated[index] = { ...updated[index], [field]: value };
+      return { ...prev, officials: updated };
+    });
+  };
+
+  const handleRemoveOfficialRow = (index) => {
+    setFormData(prev => ({
+      ...prev,
+      officials: prev.officials.filter((_, i) => i !== index)
+    }));
+  };
+
+  // Handlers for Dedicated Quick Officials Modal
+  const handleOpenOfficialsModal = (sec) => {
+    setActiveSectionForOfficials(sec);
+    setNewOfficialData({
+      name: '',
+      designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+      phone: '',
+      email: '',
+      role: 'Staff'
+    });
+    setIsOfficialsModalOpen(true);
+  };
+
+  const handleQuickAddOfficial = async (e) => {
+    e.preventDefault();
+    if (!newOfficialData.name.trim()) {
+      alert("कृपया अधिकारी/कर्मचारी का नाम दर्ज करें।");
+      return;
+    }
+    setOfficialActionLoading(true);
+    try {
+      await api.addSectionOfficial(activeSectionForOfficials.id, newOfficialData);
+      setNewOfficialData({
+        name: '',
+        designation: 'सहायक लेखा परीक्षा अधिकारी (एएओ)',
+        phone: '',
+        email: '',
+        role: 'Staff'
+      });
+      await loadSections();
+    } catch (err) {
+      alert("अधिकारी जोड़ने में त्रुटि: " + err.message);
+    } finally {
+      setOfficialActionLoading(false);
+    }
+  };
+
+  const handleQuickDeleteOfficial = async (officialId, officialName) => {
+    if (!window.confirm(`क्या आप निश्चित रूप से '${officialName}' को इस अनुभाग से हटाना चाहते हैं?`)) {
+      return;
+    }
+    setOfficialActionLoading(true);
+    try {
+      await api.deleteSectionOfficial(activeSectionForOfficials.id, officialId);
+      await loadSections();
+    } catch (err) {
+      alert("अधिकारी हटाने में त्रुटि: " + err.message);
+    } finally {
+      setOfficialActionLoading(false);
+    }
   };
 
   const handleSaveSection = async (e) => {
@@ -168,6 +285,7 @@ export const SectionMaster = () => {
   const activeCount = sections.filter(s => s.is_active).length;
   const saoCount = sections.filter(s => (s.sao_name && s.sao_name.trim()) || (s.head_officer && s.head_officer.trim())).length;
   const aaoCount = sections.filter(s => s.aao_name && s.aao_name.trim()).length;
+  const totalOfficialsCount = sections.reduce((acc, s) => acc + (s.officials?.length || 0), 0);
 
   return (
     <div className="space-y-6">
@@ -177,10 +295,10 @@ export const SectionMaster = () => {
         <div>
           <h2 className="text-xl font-bold text-slate-900 flex items-center gap-2">
             <Building2 className="w-5 h-5 text-rajbhasha-navy" />
-            <span>अनुभाग एवं प्रभाग प्रबंधन (Sections & Divisions Master)</span>
+            <span>अनुभाग एवं प्रभाग प्रबंधन (Sections & Personnel Master)</span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            कार्यालय के समस्त लेखा परीक्षा अनुभागों, एसएओ (SAO) एवं एएओ (AAO) प्रभारियों की केंद्रीय निर्देशिका।
+            कार्यालय के समस्त लेखा परीक्षा अनुभागों, एसएओ, एएओ एवं पदस्थापित अधिकारियों व कर्मचारियों की केंद्रीय निर्देशिका।
           </p>
         </div>
 
@@ -229,21 +347,23 @@ export const SectionMaster = () => {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">एसएओ नामित (SAO Assigned)</p>
-            <h3 className="text-2xl font-bold text-amber-600 mt-1">{saoCount}</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">कुल पदस्थापित सदस्य (Personnel)</p>
+            <h3 className="text-2xl font-bold text-indigo-700 mt-1">{totalOfficialsCount}</h3>
           </div>
-          <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
-            <Award className="w-5 h-5" />
+          <div className="w-10 h-10 bg-indigo-50 text-indigo-700 rounded-lg flex items-center justify-center">
+            <Users className="w-5 h-5" />
           </div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">एएओ नामित (AAO Assigned)</p>
-            <h3 className="text-2xl font-bold text-indigo-700 mt-1">{aaoCount}</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">पर्यवेक्षक प्रभारी (SAO / AAO)</p>
+            <h3 className="text-sm font-bold text-amber-800 mt-2">
+              <span>{saoCount} एसएओ</span> • <span>{aaoCount} एएओ</span>
+            </h3>
           </div>
-          <div className="w-10 h-10 bg-indigo-50 text-indigo-700 rounded-lg flex items-center justify-center">
-            <UserCheck className="w-5 h-5" />
+          <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
+            <Award className="w-5 h-5" />
           </div>
         </div>
       </div>
@@ -292,25 +412,26 @@ export const SectionMaster = () => {
           <table className="w-full text-left text-slate-600">
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3 w-12 text-center">क्र.सं.</th>
-                <th className="px-4 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
-                <th className="px-4 py-3">अनुभाग कोड</th>
-                <th className="px-4 py-3">वरिष्ठ लेखा परीक्षा अधिकारी (एसएओ / SAO)</th>
-                <th className="px-4 py-3">सहायक लेखा परीक्षा अधिकारी (एएओ / AAO)</th>
-                <th className="px-4 py-3">स्थान / कमरा सं.</th>
-                <th className="px-4 py-3">संपर्क / ईमेल</th>
-                <th className="px-4 py-3 text-center">स्थिति</th>
-                <th className="px-4 py-3 text-right">कार्रवाई</th>
+                <th className="px-3.5 py-3 w-10 text-center">क्र.सं.</th>
+                <th className="px-3.5 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
+                <th className="px-3.5 py-3">अनुभाग कोड</th>
+                <th className="px-3.5 py-3">एसएओ (SAO)</th>
+                <th className="px-3.5 py-3">एएओ (AAO)</th>
+                <th className="px-3.5 py-3">पदस्थापित अधिकारी व कर्मचारी (Personnel)</th>
+                <th className="px-3.5 py-3">स्थान / कमरा</th>
+                <th className="px-3.5 py-3">संपर्क</th>
+                <th className="px-3.5 py-3 text-center">स्थिति</th>
+                <th className="px-3.5 py-3 text-right">कार्रवाई</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
+                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
                 </tr>
               ) : sections.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="px-4 py-12 text-center">
+                  <td colSpan={10} className="px-4 py-12 text-center">
                     <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">अभी तक कोई अनुभाग दर्ज नहीं किया गया है</p>
                     <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
@@ -328,10 +449,10 @@ export const SectionMaster = () => {
               ) : (
                 sections.map((sec, idx) => (
                   <tr key={sec.id} className="hover:bg-slate-50/80 transition">
-                    <td className="px-4 py-3 text-center text-slate-400 font-mono">
+                    <td className="px-3.5 py-3 text-center text-slate-400 font-mono">
                       {idx + 1}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       <div className="font-bold text-slate-900 font-devanagari text-[13px]">{sec.name_hi}</div>
                       {sec.name_en && (
                         <div className="text-[11px] text-slate-500 italic mt-0.5">{sec.name_en}</div>
@@ -340,7 +461,7 @@ export const SectionMaster = () => {
                         <div className="text-[10px] text-slate-400 line-clamp-1 mt-0.5">{sec.description}</div>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       {sec.section_code ? (
                         <span className="font-mono bg-slate-100 text-slate-800 px-2 py-0.5 rounded text-[11px] font-semibold border border-slate-200">
                           {sec.section_code}
@@ -349,7 +470,7 @@ export const SectionMaster = () => {
                         <span className="text-slate-400">-</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       {sec.sao_name ? (
                         <div className="flex items-center space-x-1.5">
                           <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
@@ -364,7 +485,7 @@ export const SectionMaster = () => {
                         <span className="text-slate-400 italic">दर्ज नहीं</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       {sec.aao_name ? (
                         <div className="flex items-center space-x-1.5">
                           <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
@@ -374,7 +495,57 @@ export const SectionMaster = () => {
                         <span className="text-slate-400 italic">दर्ज नहीं</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+
+                    {/* All Personnel / Officials in Section */}
+                    <td className="px-3.5 py-3">
+                      <div className="flex flex-wrap items-center gap-1.5 max-w-[280px]">
+                        {sec.officials && sec.officials.length > 0 ? (
+                          <>
+                            {sec.officials.slice(0, 3).map(off => (
+                              <span 
+                                key={off.id}
+                                title={`${off.name} (${off.designation || 'कर्मचारी'})${off.phone ? ' - ' + off.phone : ''}`}
+                                className="inline-flex items-center space-x-1 px-2 py-0.5 rounded text-[10.5px] font-medium bg-slate-100 hover:bg-slate-200 text-slate-800 border border-slate-200 transition"
+                              >
+                                <User className="w-3 h-3 text-slate-500" />
+                                <span className="font-semibold">{off.name}</span>
+                                {off.designation && (
+                                  <span className="text-[9.5px] text-slate-500 font-normal">
+                                    ({off.designation.split('(')[0].trim()})
+                                  </span>
+                                )}
+                              </span>
+                            ))}
+                            {sec.officials.length > 3 && (
+                              <button
+                                onClick={() => handleOpenOfficialsModal(sec)}
+                                className="px-1.5 py-0.5 text-[10px] font-bold rounded bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200 transition cursor-pointer"
+                                title="सभी अधिकारी व कर्मचारी देखें"
+                              >
+                                +{sec.officials.length - 3} अन्य
+                              </button>
+                            )}
+                            <button
+                              onClick={() => handleOpenOfficialsModal(sec)}
+                              className="text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 p-1 rounded transition text-[10px] font-semibold flex items-center gap-0.5"
+                              title="अधिकारी व कर्मचारी सूची प्रबंधित करें"
+                            >
+                              <UserPlus className="w-3.5 h-3.5" />
+                            </button>
+                          </>
+                        ) : (
+                          <button
+                            onClick={() => handleOpenOfficialsModal(sec)}
+                            className="inline-flex items-center space-x-1 text-slate-400 hover:text-indigo-700 hover:bg-indigo-50 px-2 py-1 rounded text-[11px] border border-dashed border-slate-300 transition cursor-pointer"
+                          >
+                            <UserPlus className="w-3 h-3 text-indigo-500" />
+                            <span>+ अधिकारी जोड़ें</span>
+                          </button>
+                        )}
+                      </div>
+                    </td>
+
+                    <td className="px-3.5 py-3">
                       {sec.room_no ? (
                         <div className="flex items-center space-x-1.5 text-slate-600">
                           <MapPin className="w-3.5 h-3.5 text-rose-500 shrink-0" />
@@ -384,10 +555,10 @@ export const SectionMaster = () => {
                         <span className="text-slate-400">-</span>
                       )}
                     </td>
-                    <td className="px-4 py-3">
+                    <td className="px-3.5 py-3">
                       <div className="space-y-0.5 text-[11px]">
                         {sec.email && (
-                          <div className="flex items-center space-x-1 text-slate-600 truncate max-w-[180px]">
+                          <div className="flex items-center space-x-1 text-slate-600 truncate max-w-[150px]">
                             <Mail className="w-3 h-3 text-blue-500 shrink-0" />
                             <span className="truncate">{sec.email}</span>
                           </div>
@@ -401,7 +572,7 @@ export const SectionMaster = () => {
                         {!sec.email && !sec.phone && <span className="text-slate-400">-</span>}
                       </div>
                     </td>
-                    <td className="px-4 py-3 text-center">
+                    <td className="px-3.5 py-3 text-center">
                       <span className={`px-2 py-0.5 rounded-full text-[10px] font-semibold border ${
                         sec.is_active
                           ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
@@ -410,12 +581,22 @@ export const SectionMaster = () => {
                         {sec.is_active ? 'सक्रिय (Active)' : 'निष्क्रिय'}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-right">
-                      <div className="flex items-center justify-end space-x-2">
+                    <td className="px-3.5 py-3 text-right">
+                      <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          onClick={() => handleOpenOfficialsModal(sec)}
+                          className="p-1.5 text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50 rounded transition flex items-center space-x-1"
+                          title="अधिकारी व कर्मचारी प्रबंधित करें (Manage Officials)"
+                        >
+                          <Users className="w-3.5 h-3.5" />
+                          <span className="text-[11px] font-medium hidden 2xl:inline">
+                            अधिकारी ({sec.officials?.length || 0})
+                          </span>
+                        </button>
                         <button
                           onClick={() => handleOpenEditModal(sec)}
                           className="p-1.5 text-slate-500 hover:text-rajbhasha-navy hover:bg-slate-100 rounded transition"
-                          title="संशोधित करें"
+                          title="अनुभाग संशोधित करें"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>
@@ -439,7 +620,7 @@ export const SectionMaster = () => {
       {/* Modal: Add / Edit Section */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
             
             {/* Header */}
             <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron">
@@ -457,31 +638,33 @@ export const SectionMaster = () => {
             {/* Form */}
             <form onSubmit={handleSaveSection} className="p-5 space-y-4 overflow-y-auto flex-1">
               
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  अनुभाग का नाम (हिंदी में): *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={formData.name_hi}
-                  onChange={(e) => setFormData({...formData, name_hi: e.target.value})}
-                  placeholder="उदा. प्रशासन अनुभाग, सतर्कता प्रकोष्ठ"
-                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-devanagari text-[13px]"
-                />
-              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    अनुभाग का नाम (हिंदी में): *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.name_hi}
+                    onChange={(e) => setFormData({...formData, name_hi: e.target.value})}
+                    placeholder="उदा. एसएओ/प्रशासन, एसएओ/समन्वय"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-devanagari text-[13px]"
+                  />
+                </div>
 
-              <div>
-                <label className="block font-semibold text-slate-700 mb-1">
-                  अनुभाग का नाम (अंग्रेजी में / English Name):
-                </label>
-                <input
-                  type="text"
-                  value={formData.name_en}
-                  onChange={(e) => setFormData({...formData, name_en: e.target.value})}
-                  placeholder="e.g. Administration Section, Vigilance Cell"
-                  className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
-                />
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">
+                    अनुभाग का नाम (अंग्रेजी में / English Name):
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.name_en}
+                    onChange={(e) => setFormData({...formData, name_en: e.target.value})}
+                    placeholder="e.g. SAO / Administration"
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -515,7 +698,7 @@ export const SectionMaster = () => {
               <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 space-y-3">
                 <div className="text-[11px] font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
                   <Award className="w-4 h-4 text-amber-600" />
-                  <span>अनुभाग पर्यवेक्षक अधिकारी (SAO & AAO)</span>
+                  <span>अनुभाग मुख्य पर्यवेक्षक (SAO & AAO)</span>
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -545,6 +728,89 @@ export const SectionMaster = () => {
                     />
                   </div>
                 </div>
+              </div>
+
+              {/* Dynamic Officials Repeater - As many as required */}
+              <div className="bg-slate-50 p-4 rounded-xl border border-slate-200 space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Users className="w-4 h-4 text-indigo-600" />
+                    <span className="font-bold text-slate-800 text-xs">
+                      अनुभाग के अधिकारी व कर्मचारी (Personnel & Staff):
+                    </span>
+                    <span className="bg-indigo-100 text-indigo-800 font-mono text-[10.5px] font-bold px-2 py-0.5 rounded-full">
+                      {formData.officials.length}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddOfficialRow}
+                    className="flex items-center space-x-1 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-300 font-semibold px-2.5 py-1 rounded-lg text-[11px] shadow-sm transition cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-indigo-600" />
+                    <span>+ अधिकारी/कर्मचारी जोड़ें</span>
+                  </button>
+                </div>
+
+                {formData.officials.length === 0 ? (
+                  <div className="text-center py-4 bg-white rounded-lg border border-dashed border-slate-300 text-slate-400 text-[11px]">
+                    <p>इस अनुभाग में अभी कोई अतिरिक्त अधिकारी/कर्मचारी दर्ज नहीं है।</p>
+                    <p className="mt-0.5 text-[10px] text-slate-500">
+                      आप जितने चाहें उतने अधिकारियों/कर्मचारियों (एसएओ, एएओ, वरिष्ठ लेखा परीक्षक, लेखा परीक्षक, डीईओ आदि) के नाम यहाँ जोड़ सकते हैं।
+                    </p>
+                    <button
+                      type="button"
+                      onClick={handleAddOfficialRow}
+                      className="mt-2 text-indigo-600 hover:underline font-semibold text-[11px] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <Plus className="w-3 h-3" />
+                      <span>पहला अधिकारी/कर्मचारी जोड़ें</span>
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2 max-h-56 overflow-y-auto pr-1">
+                    {formData.officials.map((off, idx) => (
+                      <div key={idx} className="flex items-center gap-2 bg-white p-2.5 rounded-lg border border-slate-200 shadow-xs">
+                        <span className="text-slate-400 font-mono text-[10px] w-5 text-center shrink-0">
+                          {idx + 1}.
+                        </span>
+                        <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
+                          <input
+                            type="text"
+                            required
+                            value={off.name}
+                            onChange={(e) => handleUpdateOfficialRow(idx, 'name', e.target.value)}
+                            placeholder="अधिकारी/कर्मचारी का नाम *"
+                            className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            list="audit-designations-list"
+                            value={off.designation}
+                            onChange={(e) => handleUpdateOfficialRow(idx, 'designation', e.target.value)}
+                            placeholder="पदनाम (उदा. एएओ, लेखा परीक्षक)"
+                            className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
+                          />
+                          <input
+                            type="text"
+                            value={off.phone || ''}
+                            onChange={(e) => handleUpdateOfficialRow(idx, 'phone', e.target.value)}
+                            placeholder="फोन / मोबाइल / एक्स."
+                            className="p-1.5 border border-slate-300 rounded text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveOfficialRow(idx)}
+                          className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition shrink-0 cursor-pointer"
+                          title="हटाएं"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -619,14 +885,14 @@ export const SectionMaster = () => {
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 font-medium"
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 font-medium cursor-pointer"
                 >
                   रद्द करें
                 </button>
                 <button
                   type="submit"
                   disabled={formSubmitting}
-                  className="px-5 py-2 bg-rajbhasha-navy text-white rounded-lg hover:bg-slate-800 font-semibold flex items-center gap-1.5 shadow disabled:opacity-50"
+                  className="px-5 py-2 bg-rajbhasha-navy text-white rounded-lg hover:bg-slate-800 font-semibold flex items-center gap-1.5 shadow disabled:opacity-50 cursor-pointer"
                 >
                   <Check className="w-4 h-4 text-emerald-400" />
                   <span>{formSubmitting ? 'सुरक्षित हो रहा है...' : 'सुरक्षित करें'}</span>
@@ -638,6 +904,196 @@ export const SectionMaster = () => {
           </div>
         </div>
       )}
+
+      {/* Dedicated Quick Officials Management Modal */}
+      {isOfficialsModalOpen && activeSectionForOfficials && (
+        <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+            
+            {/* Header */}
+            <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron">
+              <div className="flex items-center space-x-2">
+                <Users className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="font-bold text-sm text-white flex items-center gap-2">
+                    <span>अनुभाग अधिकारी व कर्मचारी निर्देशिका</span>
+                    <span className="bg-amber-400 text-slate-900 px-2 py-0.5 rounded text-[11px] font-bold font-devanagari">
+                      {activeSectionForOfficials.name_hi}
+                    </span>
+                  </h3>
+                  <p className="text-[11px] text-slate-300 mt-0.5">
+                    इस अनुभाग में पदस्थापित सभी अधिकारियों एवं कर्मचारियों की सूची एवं नए नाम दर्ज करें।
+                  </p>
+                </div>
+              </div>
+              <button 
+                onClick={() => setIsOfficialsModalOpen(false)}
+                className="text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 space-y-4 overflow-y-auto flex-1">
+              {/* Quick Add Form */}
+              <form onSubmit={handleQuickAddOfficial} className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 space-y-3">
+                <div className="text-[11px] font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <UserPlus className="w-4 h-4 text-amber-600" />
+                  <span>नया अधिकारी/कर्मचारी जोड़ें (Add to {activeSectionForOfficials.name_hi})</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      अधिकारी / कर्मचारी का नाम: *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newOfficialData.name}
+                      onChange={(e) => setNewOfficialData({...newOfficialData, name: e.target.value})}
+                      placeholder="उदा. श्री राजेश कुमार"
+                      className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none bg-white font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      पदनाम (Designation):
+                    </label>
+                    <input
+                      type="text"
+                      list="audit-designations-list"
+                      value={newOfficialData.designation}
+                      onChange={(e) => setNewOfficialData({...newOfficialData, designation: e.target.value})}
+                      placeholder="उदा. एएओ, वरिष्ठ लेखा परीक्षक"
+                      className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none bg-white"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      दूरभाष / मोबाइल (Phone):
+                    </label>
+                    <input
+                      type="text"
+                      value={newOfficialData.phone}
+                      onChange={(e) => setNewOfficialData({...newOfficialData, phone: e.target.value})}
+                      placeholder="उदा. 98XXXXXXXX / 204"
+                      className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none bg-white"
+                    />
+                  </div>
+                </div>
+
+                <div className="flex justify-end pt-1">
+                  <button
+                    type="submit"
+                    disabled={officialActionLoading}
+                    className="px-4 py-2 bg-rajbhasha-navy hover:bg-slate-800 text-white font-semibold rounded-lg text-xs flex items-center space-x-1.5 shadow transition disabled:opacity-50 cursor-pointer"
+                  >
+                    <Plus className="w-3.5 h-3.5 text-amber-400" />
+                    <span>{officialActionLoading ? 'जोड़ा जा रहा है...' : 'अनुभाग में जोड़ें (+ Add Official)'}</span>
+                  </button>
+                </div>
+              </form>
+
+              {/* Existing Officials Table / List */}
+              <div>
+                <h4 className="font-bold text-slate-800 mb-2 flex items-center justify-between">
+                  <span>वर्तमान पदस्थापित सदस्य ({activeSectionForOfficials.officials?.length || 0}):</span>
+                  {activeSectionForOfficials.sao_name && (
+                    <span className="text-[11px] text-amber-800 bg-amber-50 px-2 py-0.5 rounded border border-amber-200">
+                      एसएओ: <strong>{activeSectionForOfficials.sao_name}</strong>
+                    </span>
+                  )}
+                </h4>
+
+                {(!activeSectionForOfficials.officials || activeSectionForOfficials.officials.length === 0) ? (
+                  <div className="text-center py-8 bg-slate-50 rounded-xl border border-dashed border-slate-200 text-slate-400">
+                    <Users className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                    <p className="font-semibold text-slate-600">इस अनुभाग में अभी कोई अधिकारी/कर्मचारी सूची दर्ज नहीं है।</p>
+                    <p className="text-[11px] text-slate-400 mt-1">ऊपर दिए गए फॉर्म से आप जितने चाहें उतने अधिकारी व कर्मचारी जोड़ सकते हैं।</p>
+                  </div>
+                ) : (
+                  <div className="bg-white rounded-lg border border-slate-200 overflow-hidden">
+                    <table className="w-full text-left">
+                      <thead className="bg-slate-50 text-slate-600 font-semibold border-b border-slate-200">
+                        <tr>
+                          <th className="px-3 py-2 w-10 text-center">क्र.</th>
+                          <th className="px-3 py-2">अधिकारी / कर्मचारी का नाम</th>
+                          <th className="px-3 py-2">पदनाम</th>
+                          <th className="px-3 py-2">संपर्क / फोन</th>
+                          <th className="px-3 py-2 text-right">कार्रवाई</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {activeSectionForOfficials.officials.map((off, oIdx) => (
+                          <tr key={off.id} className="hover:bg-slate-50">
+                            <td className="px-3 py-2 text-center text-slate-400 font-mono">{oIdx + 1}</td>
+                            <td className="px-3 py-2 font-bold text-slate-900 font-devanagari text-[12.5px]">
+                              {off.name}
+                            </td>
+                            <td className="px-3 py-2">
+                              <span className="inline-block px-2 py-0.5 bg-slate-100 text-slate-800 rounded font-medium text-[11px] border border-slate-200">
+                                {off.designation || 'कर्मचारी'}
+                              </span>
+                            </td>
+                            <td className="px-3 py-2 text-slate-600">
+                              {off.phone ? (
+                                <div className="flex items-center space-x-1">
+                                  <Phone className="w-3 h-3 text-emerald-500" />
+                                  <span>{off.phone}</span>
+                                </div>
+                              ) : (
+                                <span className="text-slate-400">-</span>
+                              )}
+                            </td>
+                            <td className="px-3 py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={() => handleQuickDeleteOfficial(off.id, off.name)}
+                                disabled={officialActionLoading}
+                                className="p-1 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded transition cursor-pointer"
+                                title="हटाएं"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
+              <button
+                onClick={() => setIsOfficialsModalOpen(false)}
+                className="px-4 py-2 bg-slate-700 hover:bg-slate-800 text-white font-medium rounded-lg text-xs transition cursor-pointer"
+              >
+                बंद करें (Close)
+              </button>
+            </div>
+
+          </div>
+        </div>
+      )}
+
+      {/* Datalist for common Audit Designations */}
+      <datalist id="audit-designations-list">
+        <option value="वरिष्ठ लेखा परीक्षा अधिकारी (एसएओ / SAO)" />
+        <option value="सहायक लेखा परीक्षा अधिकारी (एएओ / AAO)" />
+        <option value="पर्यवेक्षक (Supervisor)" />
+        <option value="वरिष्ठ लेखा परीक्षक (Senior Auditor)" />
+        <option value="लेखा परीक्षक (Auditor)" />
+        <option value="कनिष्ठ लेखा परीक्षक (Junior Auditor)" />
+        <option value="कार्यालय अधीक्षक (Office Superintendent)" />
+        <option value="डाटा एंट्री ऑपरेटर (DEO)" />
+        <option value="आशुलिपिक (Stenographer)" />
+        <option value="मल्टी टास्किंग स्टाफ (MTS)" />
+      </datalist>
 
     </div>
   );
