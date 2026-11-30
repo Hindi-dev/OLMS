@@ -7,6 +7,8 @@ class SectionBase(BaseModel):
     name_en: Optional[str] = None
     section_code: Optional[str] = None
     head_officer: Optional[str] = None
+    sao_name: Optional[str] = None
+    aao_name: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
     room_no: Optional[str] = None
@@ -22,6 +24,8 @@ class SectionUpdate(BaseModel):
     name_en: Optional[str] = None
     section_code: Optional[str] = None
     head_officer: Optional[str] = None
+    sao_name: Optional[str] = None
+    aao_name: Optional[str] = None
     email: Optional[str] = None
     phone: Optional[str] = None
     room_no: Optional[str] = None

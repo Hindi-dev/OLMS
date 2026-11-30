@@ -205,7 +205,9 @@ def get_sections(
                 OrgSection.name_hi.ilike(search_fmt),
                 OrgSection.name_en.ilike(search_fmt),
                 OrgSection.section_code.ilike(search_fmt),
-                OrgSection.head_officer.ilike(search_fmt)
+                OrgSection.head_officer.ilike(search_fmt),
+                OrgSection.sao_name.ilike(search_fmt),
+                OrgSection.aao_name.ilike(search_fmt)
             )
         )
     return query.order_by(OrgSection.display_order.asc(), OrgSection.name_hi.asc()).all()

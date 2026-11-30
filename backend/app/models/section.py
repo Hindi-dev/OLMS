@@ -9,7 +9,9 @@ class OrgSection(Base):
     name_hi = Column(String(200), nullable=False, index=True) # e.g. प्रशासन अनुभाग
     name_en = Column(String(200), nullable=True, index=True)  # e.g. Administration Section
     section_code = Column(String(50), nullable=True, unique=True, index=True) # e.g. ADMIN, ACCOUNTS, OL
-    head_officer = Column(String(150), nullable=True) # e.g. अवर सचिव (प्रशासन) / US (Admin)
+    head_officer = Column(String(150), nullable=True) # e.g. पदनाम / अन्य प्रभारी
+    sao_name = Column(String(150), nullable=True)     # वरिष्ठ लेखा परीक्षा अधिकारी (SAO) का नाम
+    aao_name = Column(String(150), nullable=True)     # सहायक लेखा परीक्षा अधिकारी (AAO) का नाम
     email = Column(String(150), nullable=True)
     phone = Column(String(50), nullable=True)
     room_no = Column(String(100), nullable=True) # e.g. कमरा सं. 102

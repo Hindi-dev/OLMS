@@ -17,6 +17,8 @@ import {
   Phone, 
   MapPin, 
   User, 
+  UserCheck,
+  Award,
   Layers,
   AlertCircle
 } from 'lucide-react';
@@ -40,6 +42,8 @@ export const SectionMaster = () => {
     name_en: '',
     section_code: '',
     head_officer: '',
+    sao_name: '',
+    aao_name: '',
     email: '',
     phone: '',
     room_no: '',
@@ -80,6 +84,8 @@ export const SectionMaster = () => {
       name_en: '',
       section_code: '',
       head_officer: '',
+      sao_name: '',
+      aao_name: '',
       email: '',
       phone: '',
       room_no: '',
@@ -97,6 +103,8 @@ export const SectionMaster = () => {
       name_en: sec.name_en || '',
       section_code: sec.section_code || '',
       head_officer: sec.head_officer || '',
+      sao_name: sec.sao_name || '',
+      aao_name: sec.aao_name || '',
       email: sec.email || '',
       phone: sec.phone || '',
       room_no: sec.room_no || '',
@@ -158,7 +166,8 @@ export const SectionMaster = () => {
   };
 
   const activeCount = sections.filter(s => s.is_active).length;
-  const officersCount = sections.filter(s => s.head_officer && s.head_officer.trim()).length;
+  const saoCount = sections.filter(s => (s.sao_name && s.sao_name.trim()) || (s.head_officer && s.head_officer.trim())).length;
+  const aaoCount = sections.filter(s => s.aao_name && s.aao_name.trim()).length;
 
   return (
     <div className="space-y-6">
@@ -171,7 +180,7 @@ export const SectionMaster = () => {
             <span>अनुभाग एवं प्रभाग प्रबंधन (Sections & Divisions Master)</span>
           </h2>
           <p className="text-xs text-slate-500 mt-1">
-            मंत्रालय / विभाग के समस्त प्रशासनिक अनुभागों, प्रभागों एवं अनुभाग प्रभारियों की केंद्रीय निर्देशिका।
+            कार्यालय के समस्त लेखा परीक्षा अनुभागों, एसएओ (SAO) एवं एएओ (AAO) प्रभारियों की केंद्रीय निर्देशिका।
           </p>
         </div>
 
@@ -180,7 +189,7 @@ export const SectionMaster = () => {
             onClick={handleSeedDefaults}
             disabled={isSeeding}
             className="flex items-center space-x-1.5 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold px-3.5 py-2 rounded-lg text-xs shadow-sm transition disabled:opacity-50"
-            title="प्रशासन, लेखा, स्थापना, राजभाषा, सतर्कता आदि मानक अनुभाग स्वतः जोड़ें"
+            title="मानक लेखा परीक्षा अनुभाग स्वतः जोड़ें"
           >
             <Sparkles className={`w-3.5 h-3.5 text-amber-600 ${isSeeding ? 'animate-spin' : ''}`} />
             <span>{isSeeding ? 'जोड़ा जा रहा है...' : 'मानक अनुभाग जोड़ें (Seed Defaults)'}</span>
@@ -220,21 +229,21 @@ export const SectionMaster = () => {
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">नामित प्रभारी (Officers Assigned)</p>
-            <h3 className="text-2xl font-bold text-amber-600 mt-1">{officersCount}</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">एसएओ नामित (SAO Assigned)</p>
+            <h3 className="text-2xl font-bold text-amber-600 mt-1">{saoCount}</h3>
           </div>
           <div className="w-10 h-10 bg-amber-50 text-amber-600 rounded-lg flex items-center justify-center">
-            <User className="w-5 h-5" />
+            <Award className="w-5 h-5" />
           </div>
         </div>
 
         <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between">
           <div>
-            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">डाक व रोस्टर में उपयोग</p>
-            <h3 className="text-xs font-bold text-slate-700 mt-2">100% स्वतः ड्रॉपडाउन लिंक्ड</h3>
+            <p className="text-[11px] font-semibold text-slate-500 uppercase tracking-wider">एएओ नामित (AAO Assigned)</p>
+            <h3 className="text-2xl font-bold text-indigo-700 mt-1">{aaoCount}</h3>
           </div>
-          <div className="w-10 h-10 bg-purple-50 text-purple-700 rounded-lg flex items-center justify-center">
-            <Building2 className="w-5 h-5" />
+          <div className="w-10 h-10 bg-indigo-50 text-indigo-700 rounded-lg flex items-center justify-center">
+            <UserCheck className="w-5 h-5" />
           </div>
         </div>
       </div>
@@ -286,7 +295,8 @@ export const SectionMaster = () => {
                 <th className="px-4 py-3 w-12 text-center">क्र.सं.</th>
                 <th className="px-4 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
                 <th className="px-4 py-3">अनुभाग कोड</th>
-                <th className="px-4 py-3">अनुभाग प्रभारी / पदनाम</th>
+                <th className="px-4 py-3">वरिष्ठ लेखा परीक्षा अधिकारी (एसएओ / SAO)</th>
+                <th className="px-4 py-3">सहायक लेखा परीक्षा अधिकारी (एएओ / AAO)</th>
                 <th className="px-4 py-3">स्थान / कमरा सं.</th>
                 <th className="px-4 py-3">संपर्क / ईमेल</th>
                 <th className="px-4 py-3 text-center">स्थिति</th>
@@ -296,11 +306,11 @@ export const SectionMaster = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
                 </tr>
               ) : sections.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-12 text-center">
+                  <td colSpan={9} className="px-4 py-12 text-center">
                     <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
                     <p className="text-sm font-semibold text-slate-700">अभी तक कोई अनुभाग दर्ज नहीं किया गया है</p>
                     <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
@@ -340,13 +350,28 @@ export const SectionMaster = () => {
                       )}
                     </td>
                     <td className="px-4 py-3">
-                      {sec.head_officer ? (
+                      {sec.sao_name ? (
+                        <div className="flex items-center space-x-1.5">
+                          <Award className="w-3.5 h-3.5 text-amber-600 shrink-0" />
+                          <span className="font-semibold text-slate-800">{sec.sao_name}</span>
+                        </div>
+                      ) : sec.head_officer ? (
                         <div className="flex items-center space-x-1.5">
                           <User className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                          <span className="font-medium text-slate-800">{sec.head_officer}</span>
+                          <span className="text-slate-600">{sec.head_officer}</span>
                         </div>
                       ) : (
-                        <span className="text-slate-400">-</span>
+                        <span className="text-slate-400 italic">दर्ज नहीं</span>
+                      )}
+                    </td>
+                    <td className="px-4 py-3">
+                      {sec.aao_name ? (
+                        <div className="flex items-center space-x-1.5">
+                          <UserCheck className="w-3.5 h-3.5 text-indigo-600 shrink-0" />
+                          <span className="font-semibold text-slate-800">{sec.aao_name}</span>
+                        </div>
+                      ) : (
+                        <span className="text-slate-400 italic">दर्ज नहीं</span>
                       )}
                     </td>
                     <td className="px-4 py-3">
@@ -468,22 +493,57 @@ export const SectionMaster = () => {
                     type="text"
                     value={formData.section_code}
                     onChange={(e) => setFormData({...formData, section_code: e.target.value.toUpperCase()})}
-                    placeholder="उदा. ADMIN, ESTT, OL"
+                    placeholder="उदा. SAO-ADMIN, SAO-COORD"
                     className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-mono uppercase"
                   />
                 </div>
 
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">
-                    अनुभाग प्रभारी / पदनाम:
+                    क्रम संख्या (Display Order):
                   </label>
                   <input
-                    type="text"
-                    value={formData.head_officer}
-                    onChange={(e) => setFormData({...formData, head_officer: e.target.value})}
-                    placeholder="उदा. अवर सचिव (प्रशासन) / US"
-                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none"
+                    type="number"
+                    value={formData.display_order}
+                    onChange={(e) => setFormData({...formData, display_order: parseInt(e.target.value) || 0})}
+                    className="w-full p-2 border border-slate-300 rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-mono"
                   />
+                </div>
+              </div>
+
+              {/* SAO and AAO Supervisory Officers */}
+              <div className="bg-amber-50/70 p-3.5 rounded-xl border border-amber-200 space-y-3">
+                <div className="text-[11px] font-bold text-amber-900 uppercase tracking-wider flex items-center gap-1.5">
+                  <Award className="w-4 h-4 text-amber-600" />
+                  <span>अनुभाग पर्यवेक्षक अधिकारी (SAO & AAO)</span>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      वरिष्ठ लेखा परीक्षा अधिकारी (एसएओ / SAO):
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.sao_name}
+                      onChange={(e) => setFormData({...formData, sao_name: e.target.value})}
+                      placeholder="उदा. श्री / श्रीमती ... (SAO)"
+                      className="w-full p-2 border border-amber-300 bg-white rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-medium"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block font-semibold text-slate-700 mb-1">
+                      सहायक लेखा परीक्षा अधिकारी (एएओ / AAO):
+                    </label>
+                    <input
+                      type="text"
+                      value={formData.aao_name}
+                      onChange={(e) => setFormData({...formData, aao_name: e.target.value})}
+                      placeholder="उदा. श्री / श्रीमती ... (AAO)"
+                      className="w-full p-2 border border-amber-300 bg-white rounded-lg focus:ring-2 focus:ring-rajbhasha-navy focus:outline-none font-medium"
+                    />
+                  </div>
                 </div>
               </div>
 
