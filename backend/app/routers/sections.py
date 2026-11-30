@@ -13,100 +13,179 @@ router = APIRouter(prefix="/api/sections", tags=["Organization Sections"])
 
 STANDARD_GOVT_SECTIONS = [
     {
-        "name_hi": "प्रशासन अनुभाग",
-        "name_en": "Administration Section",
-        "section_code": "ADMIN",
-        "head_officer": "अवर सचिव (प्रशासन) / US (Admin)",
-        "description": "सामान्य प्रशासनिक मामले, कार्यालय व्यवस्था, वाहन एवं लॉजिस्टिक्स प्रबंधन।",
+        "name_hi": "एसएओ/प्रशासन",
+        "name_en": "SAO / Administration",
+        "section_code": "SAO-ADMIN",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (प्रशासन)",
         "display_order": 1
     },
     {
-        "name_hi": "लेखा एवं वित्त अनुभाग",
-        "name_en": "Accounts & Finance Section",
-        "section_code": "ACCOUNTS",
-        "head_officer": "वरिष्ठ लेखा अधिकारी / Sr. Accounts Officer",
-        "description": "वेतन, भत्ते, बजट आवंटन, व्यय निगरानी एवं लेखा परीक्षा मामले।",
+        "name_hi": "एसएओ/बुक्स व बजट",
+        "name_en": "SAO / Books & Budget",
+        "section_code": "SAO-BOOKS-BUDGET",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (बुक्स व बजट)",
         "display_order": 2
     },
     {
-        "name_hi": "स्थापना अनुभाग",
-        "name_en": "Establishment Section",
-        "section_code": "ESTT",
-        "head_officer": "अनुभाग अधिकारी (स्थापना) / Section Officer",
-        "description": "अधिकारी-कर्मचारियों की सेवा पुस्तिकाएं, पदोन्नति, अवकाश, स्थानांतरण एवं कैडर नियंत्रण।",
+        "name_hi": "एसएओ/समन्वय",
+        "name_en": "SAO / Coordination",
+        "section_code": "SAO-COORD",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (समन्वय)",
         "display_order": 3
     },
     {
-        "name_hi": "राजभाषा अनुभाग / प्रकोष्ठ",
-        "name_en": "Official Language Cell",
-        "section_code": "RAJBHASHA",
-        "head_officer": "सहायक निदेशक (राजभाषा) / Assistant Director (OL)",
-        "description": "राजभाषा अधिनियम व नियमों का अनुपालन, अनुवाद, हिंदी कार्यशालाएं, ओएलआईसी बैठकें एवं त्रैमासिक प्रगति रिपोर्ट।",
+        "name_hi": "एसएओ/रिपोर्ट",
+        "name_en": "SAO / Report",
+        "section_code": "SAO-REPORT",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (रिपोर्ट)",
         "display_order": 4
     },
     {
-        "name_hi": "सतर्कता अनुभाग",
-        "name_en": "Vigilance Section",
-        "section_code": "VIGILANCE",
-        "head_officer": "मुख्य सतर्कता अधिकारी / CVO",
-        "description": "सदाचार, अनुशासनात्मक कार्यवाही, सतर्कता जांच एवं निवारक सतर्कता मामले।",
+        "name_hi": "एसएओ/आंतरिक नमूना लेखापरीक्षा",
+        "name_en": "SAO / Internal Test Audit (ITA)",
+        "section_code": "SAO-ITA",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (आ.न.ले.)",
         "display_order": 5
     },
     {
-        "name_hi": "समन्वय अनुभाग",
-        "name_en": "Coordination Section",
-        "section_code": "COORD",
-        "head_officer": "अनुभाग अधिकारी (समन्वय)",
-        "description": "मंत्रालयीन विभागों एवं बाहरी निकायों के साथ अंतर्विभागीय समन्वय एवं सूचना संकलन।",
+        "name_hi": "एसएओ/स्थापना व व्यय",
+        "name_en": "SAO / Establishment & Expenditure",
+        "section_code": "SAO-ESTT-EXP",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (स्थापना व व्यय)",
         "display_order": 6
     },
     {
-        "name_hi": "भंडार एवं क्रय अनुभाग",
-        "name_en": "Store & Purchase Section",
-        "section_code": "STORE",
-        "head_officer": "क्रय अधिकारी / GeM नोडल अधिकारी",
-        "description": "जीईएम (GeM) पोर्टल द्वारा अधिप्राप्ति, स्टेशनरी, इन्वेंट्री एवं कार्यालय उपकरण क्रय।",
+        "name_hi": "एसएओ/भंडार",
+        "name_en": "SAO / Stores",
+        "section_code": "SAO-STORES",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (भंडार)",
         "display_order": 7
     },
     {
-        "name_hi": "सूचना प्रौद्योगिकी एवं कंप्यूटर अनुभाग",
-        "name_en": "IT & Computers Section",
-        "section_code": "IT",
-        "head_officer": "प्रणाली विश्लेषक / वैज्ञानिक",
-        "description": "हार्डवेयर, सॉफ्टवेयर, नेटवर्क, ई-ऑफिस, वेबसाइट प्रबंधन एवं साइबर सुरक्षा।",
+        "name_hi": "एसएओ/ईडीपी",
+        "name_en": "SAO / EDP",
+        "section_code": "SAO-EDP",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (ईडीपी)",
         "display_order": 8
     },
     {
-        "name_hi": "आरटीआई एवं लोक शिकायत प्रकोष्ठ",
-        "name_en": "RTI & Public Grievance Cell",
-        "section_code": "RTI",
-        "head_officer": "केंद्रीय लोक सूचना अधिकारी (CPIO)",
-        "description": "सूचना का अधिकार अधिनियम, 2005 के अंतर्गत प्राप्त आवेदनों एवं सीपीग्राम्स (CPGRAMS) जन शिकायतों का समयबद्ध निस्तारण।",
+        "name_hi": "एसएओ/निरीक्षण",
+        "name_en": "SAO / Inspection",
+        "section_code": "SAO-INSP",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (निरीक्षण)",
         "display_order": 9
     },
     {
-        "name_hi": "संसद एवं नीति अनुभाग",
-        "name_en": "Parliament & Policy Section",
-        "section_code": "PARLIAMENT",
-        "head_officer": "अनुभाग अधिकारी (संसद)",
-        "description": "संसद प्रश्नों के उत्तर, आश्वासन, स्थायी समिति मामले एवं वार्षिक प्रतिवेदन।",
+        "name_hi": "एसएओ/एमआरवीसी",
+        "name_en": "SAO / MRVC",
+        "section_code": "SAO-MRVC",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (एमआरवीसी)",
         "display_order": 10
     },
     {
-        "name_hi": "प्रशिक्षण प्रकोष्ठ",
-        "name_en": "Training Cell",
-        "section_code": "TRAINING",
-        "head_officer": "प्रशिक्षण समन्वयक",
-        "description": "अधिकारियों व कर्मचारियों का सेवाकालीन एवं हिंदी भाषा/टंकण/आशुलिपि प्रशिक्षण।",
+        "name_hi": "एसएओ/सवनि-I",
+        "name_en": "SAO / Const-I",
+        "section_code": "SAO-CONST-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (सवनि-I)",
         "display_order": 11
     },
     {
-        "name_hi": "तकनीकी / परिचालन प्रभाग",
-        "name_en": "Technical & Operations Division",
-        "section_code": "TECH",
-        "head_officer": "प्रभागीय प्रमुख / तकनीकी निदेशक",
-        "description": "विभाग के मूल अधिदेश (Core Mandate) से संबंधित तकनीकी एवं परिचालन गतिविधियां।",
+        "name_hi": "एसएओ/सवनि-II",
+        "name_en": "SAO / Const-II",
+        "section_code": "SAO-CONST-2",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (सवनि-II)",
         "display_order": 12
+    },
+    {
+        "name_hi": "एसएओ/यातायात दावा सहित",
+        "name_en": "SAO / Traffic including Claims",
+        "section_code": "SAO-TRAFFIC-CLAIMS",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (यातायात दावा)",
+        "display_order": 13
+    },
+    {
+        "name_hi": "एसएओ-I, मुंबई सेंट्रल मंडल",
+        "name_en": "SAO-I, Mumbai Central Division",
+        "section_code": "SAO-BCT-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-I (मुंबई सेंट्रल)",
+        "display_order": 14
+    },
+    {
+        "name_hi": "एसएओ/कावभ",
+        "name_en": "SAO / Kavabh",
+        "section_code": "SAO-KAVABH",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (कावभ)",
+        "display_order": 15
+    },
+    {
+        "name_hi": "एसएओ/प्रशिक्षण",
+        "name_en": "SAO / Training",
+        "section_code": "SAO-TRAINING",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (प्रशिक्षण)",
+        "display_order": 16
+    },
+    {
+        "name_hi": "एसएओ-I/वड़ोदरा मंडल",
+        "name_en": "SAO-I / Vadodara Division",
+        "section_code": "SAO-BRC-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-I (वड़ोदरा मंडल)",
+        "display_order": 17
+    },
+    {
+        "name_hi": "एसएओ-I/अहमदाबाद",
+        "name_en": "SAO-I / Ahmedabad",
+        "section_code": "SAO-ADI-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-I (अहमदाबाद)",
+        "display_order": 18
+    },
+    {
+        "name_hi": "एसएओ-I/सवनि/अहमदाबाद",
+        "name_en": "SAO-I / Const / Ahmedabad",
+        "section_code": "SAO-CONST-ADI-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-I (सवनि/अहमदाबाद)",
+        "display_order": 19
+    },
+    {
+        "name_hi": "एसएओ-II/अहमदाबाद मंडल",
+        "name_en": "SAO-II / Ahmedabad Division",
+        "section_code": "SAO-ADI-2",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-II (अहमदाबाद मंडल)",
+        "display_order": 20
+    },
+    {
+        "name_hi": "एसएओ/राजकोट मंडल",
+        "name_en": "SAO / Rajkot Division",
+        "section_code": "SAO-RJT",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (राजकोट मंडल)",
+        "display_order": 21
+    },
+    {
+        "name_hi": "एसएओ/भावनगर",
+        "name_en": "SAO / Bhavnagar",
+        "section_code": "SAO-BVP",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (भावनगर)",
+        "display_order": 22
+    },
+    {
+        "name_hi": "एसएओ-I/रतलाम मंडल",
+        "name_en": "SAO-I / Ratlam Division",
+        "section_code": "SAO-RTM-1",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-I (रतलाम मंडल)",
+        "display_order": 23
+    },
+    {
+        "name_hi": "एसएओ-II/रतलाम मंडल",
+        "name_en": "SAO-II / Ratlam Division",
+        "section_code": "SAO-RTM-2",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ-II (रतलाम मंडल)",
+        "display_order": 24
+    },
+    {
+        "name_hi": "एसएओ/अजमेर यातायात",
+        "name_en": "SAO / Ajmer Traffic",
+        "section_code": "SAO-AII-TRAFFIC",
+        "head_officer": "वरिष्ठ लेखा परीक्षा अधिकारी / एसएओ (अजमेर यातायात)",
+        "display_order": 25
     }
 ]
 
