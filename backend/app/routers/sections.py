@@ -5,11 +5,30 @@ from sqlalchemy import or_
 
 from backend.app.database import get_db
 from backend.app.models.section import OrgSection, SectionOfficial, OrgDesignation
+from backend.app.models.employee import Employee
 from backend.app.schemas.section import (
     SectionCreate, SectionUpdate, SectionResponse,
     SectionOfficialCreate, SectionOfficialUpdate, SectionOfficialResponse,
     DesignationCreate, DesignationResponse
 )
+from pydantic import BaseModel
+
+class StaffPoolItem(BaseModel):
+    id: int
+    name_hi: str
+    name_en: Optional[str] = None
+    designation: str
+    department: Optional[str] = None
+    assigned_section_id: Optional[int] = None
+    assigned_section_name: Optional[str] = None
+    is_assigned: bool = False
+
+class AssignStaffRequest(BaseModel):
+    name: str
+    designation: Optional[str] = None
+    phone: Optional[str] = None
+    email: Optional[str] = None
+    role: Optional[str] = "Staff"
 
 router = APIRouter(prefix="/api/sections", tags=["Organization Sections"])
 
@@ -431,3 +450,123 @@ def delete_designation(id: int, db: Session = Depends(get_db)):
     db.delete(d)
     db.commit()
     return {"message": "पदनाम हटा दिया गया"}
+
+@router.get("/staff-pool/all", response_model=List[StaffPoolItem])
+def get_staff_pool(
+    search: Optional[str] = None, 
+    designation: Optional[str] = None, 
+    db: Session = Depends(get_db)
+):
+    """Returns all 149 office staff members with their current section allocation status."""
+    employees = db.query(Employee).filter(Employee.is_active == True).order_by(Employee.name_hi.asc()).all()
+    
+    officials = db.query(SectionOfficial).all()
+    sections_map = {s.id: s.name_hi for s in db.query(OrgSection).all()}
+    
+    assignment_map = {}
+    for off in officials:
+        clean_name = off.name.strip()
+        sec_name = sections_map.get(off.section_id, "")
+        assignment_map[clean_name] = (off.section_id, sec_name)
+        
+    all_sections = db.query(OrgSection).all()
+    result = []
+    for emp in employees:
+        clean_name = emp.name_hi.strip()
+        sec_id, sec_name = assignment_map.get(clean_name, (None, None))
+        
+        # Check if set as SAO or AAO in any section
+        if not sec_id:
+            for sec_obj in all_sections:
+                if (sec_obj.sao_name and clean_name in sec_obj.sao_name) or (sec_obj.aao_name and clean_name in sec_obj.aao_name):
+                    sec_id = sec_obj.id
+                    sec_name = sec_obj.name_hi
+                    break
+                    
+        is_assigned = sec_id is not None
+        
+        if search:
+            s_lower = search.strip().lower()
+            if s_lower not in clean_name.lower() and s_lower not in (emp.designation or "").lower():
+                continue
+                
+        if designation and designation.strip() and designation != "सभी":
+            if designation.strip().lower() not in (emp.designation or "").lower():
+                continue
+                
+        result.append(StaffPoolItem(
+            id=emp.id,
+            name_hi=emp.name_hi,
+            name_en=emp.name_en,
+            designation=emp.designation,
+            department=emp.department,
+            assigned_section_id=sec_id,
+            assigned_section_name=sec_name,
+            is_assigned=is_assigned
+        ))
+        
+    return result
+
+@router.post("/{id}/assign-staff", response_model=SectionOfficialResponse)
+def assign_staff_to_section(id: int, req: AssignStaffRequest, db: Session = Depends(get_db)):
+    """Assigns an official from the roster pool to the section (via Drag & Drop or 1-click)."""
+    sec = db.query(OrgSection).filter(OrgSection.id == id).first()
+    if not sec:
+        raise HTTPException(status_code=404, detail="अनुभाग नहीं मिला")
+        
+    clean_name = req.name.strip()
+    
+    existing = db.query(SectionOfficial).filter(
+        SectionOfficial.section_id == id,
+        SectionOfficial.name == clean_name
+    ).first()
+    if existing:
+        return existing
+        
+    role = req.role or "Staff"
+    des = (req.designation or "").strip()
+    if "वरिष्ठ लेखापरीक्षा अधिकारी" in des or "SAO" in des:
+        role = "SAO"
+        if not sec.sao_name:
+            sec.sao_name = clean_name
+    elif "सहायक लेखापरीक्षा अधिकारी" in des or "AAO" in des:
+        role = "AAO"
+        if not sec.aao_name:
+            sec.aao_name = clean_name
+    elif "पर्यवेक्षक" in des:
+        role = "Supervisor"
+        
+    official = SectionOfficial(
+        section_id=id,
+        name=clean_name,
+        designation=des,
+        role=role,
+        phone=req.phone,
+        email=req.email,
+        display_order=db.query(SectionOfficial).filter(SectionOfficial.section_id == id).count() + 1
+    )
+    db.add(official)
+    db.commit()
+    db.refresh(official)
+    return official
+
+@router.post("/{id}/unassign-staff")
+def unassign_staff_from_section(id: int, name: str = Query(...), db: Session = Depends(get_db)):
+    """Removes an official from the section."""
+    clean_name = name.strip()
+    officials = db.query(SectionOfficial).filter(
+        SectionOfficial.section_id == id,
+        SectionOfficial.name == clean_name
+    ).all()
+    for off in officials:
+        db.delete(off)
+        
+    sec = db.query(OrgSection).filter(OrgSection.id == id).first()
+    if sec:
+        if sec.sao_name and clean_name in sec.sao_name:
+            sec.sao_name = None
+        if sec.aao_name and clean_name in sec.aao_name:
+            sec.aao_name = None
+            
+    db.commit()
+    return {"message": f"'{clean_name}' को अनुभाग से हटा दिया गया"}

@@ -119,5 +119,10 @@ export const api = {
   // Sanctioned Designations
   getDesignations: () => fetchApi('/api/sections/designations/list'),
   createDesignation: (data) => fetchApi('/api/sections/designations/list', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
-  deleteDesignation: (id) => fetchApi(`/api/sections/designations/${id}`, { method: 'DELETE' })
+  deleteDesignation: (id) => fetchApi(`/api/sections/designations/${id}`, { method: 'DELETE' }),
+
+  // Drag & Drop Staff Allocation Roster Pool
+  getStaffPool: (params = '') => fetchApi(`/api/sections/staff-pool/all${params ? '?' + params : ''}`),
+  assignStaffToSection: (sectionId, data) => fetchApi(`/api/sections/${sectionId}/assign-staff`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  unassignStaffFromSection: (sectionId, name) => fetchApi(`/api/sections/${sectionId}/unassign-staff?name=${encodeURIComponent(name)}`, { method: 'POST' })
 };
