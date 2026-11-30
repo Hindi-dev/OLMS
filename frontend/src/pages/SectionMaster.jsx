@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { api } from '../api/client';
 import { useLanguage } from '../context/LanguageContext';
 import { 
@@ -31,7 +31,13 @@ import {
   ChevronLeft,
   ChevronRight,
   Target,
-  Filter
+  Filter,
+  SlidersHorizontal,
+  ArrowDown,
+  HelpCircle,
+  PanelRightOpen,
+  PanelRightClose,
+  MousePointer
 } from 'lucide-react';
 
 const SANCTIONED_DESIGNATIONS = [
@@ -96,6 +102,14 @@ export const SectionMaster = () => {
   const [dragHoveredSectionId, setDragHoveredSectionId] = useState(null);
   const [allocationToast, setAllocationToast] = useState(null);
   
+  // Side staff drawer for direct dragging onto main table
+  const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
+
+  // Refs for HTML5 Drag & Drop bulletproof handling
+  const draggedStaffRef = useRef(null);
+  const dragEnterCounter = useRef(0);
+  const rowDragCounters = useRef({});
+
   // Form State
   const [formData, setFormData] = useState({
     name_hi: '',
@@ -121,11 +135,11 @@ export const SectionMaster = () => {
       if (activeFilter !== '') queryParams.push(`is_active=${activeFilter}`);
       const qs = queryParams.length ? `?${queryParams.join('&')}` : '';
       const data = await api.getSections(qs);
-      setSections(data);
+      setSections(data || []);
 
       // Keep activeSectionForOfficials in sync if open
       if (activeSectionForOfficials) {
-        const refreshed = data.find(s => s.id === activeSectionForOfficials.id);
+        const refreshed = (data || []).find(s => s.id === activeSectionForOfficials.id);
         if (refreshed) setActiveSectionForOfficials(refreshed);
       }
     } catch (err) {
@@ -163,24 +177,44 @@ export const SectionMaster = () => {
     setTimeout(() => setAllocationToast(null), 3500);
   };
 
-  const handleOpenAllocationStudio = (sectionId = null) => {
-    if (sectionId) {
-      setSelectedAllocSectionId(sectionId);
-    } else if (sections.length > 0 && !selectedAllocSectionId) {
+  // Keep selectedAllocSectionId in sync with valid section ID
+  useEffect(() => {
+    if (sections.length > 0 && !selectedAllocSectionId) {
       setSelectedAllocSectionId(sections[0].id);
     }
+  }, [sections, selectedAllocSectionId]);
+
+  const getActiveSectionId = () => {
+    if (selectedAllocSectionId) return selectedAllocSectionId;
+    if (sections.length > 0) return sections[0].id;
+    return null;
+  };
+
+  const handleOpenAllocationStudio = (sectionId = null) => {
+    const targetId = sectionId || selectedAllocSectionId || (sections.length > 0 ? sections[0].id : null);
+    if (targetId) setSelectedAllocSectionId(targetId);
     loadStaffPool();
     setIsAllocationStudioOpen(true);
   };
 
   const handleAssignStaff = async (sectionId, staffItem) => {
+    const targetSecId = sectionId || getActiveSectionId();
+    if (!targetSecId) {
+      alert("कृपया पहले एक अनुभाग चुनें।");
+      return;
+    }
+    if (!staffItem || !staffItem.name_hi) {
+      alert("अमान्य कार्मिक विवरण।");
+      return;
+    }
+
     try {
-      await api.assignStaffToSection(sectionId, {
+      await api.assignStaffToSection(targetSecId, {
         name: staffItem.name_hi,
         designation: staffItem.designation
       });
       await Promise.all([loadSections(), loadStaffPool()]);
-      const sec = sections.find(s => s.id === sectionId);
+      const sec = sections.find(s => s.id === targetSecId);
       showToast(`✓ '${staffItem.name_hi}' को '${sec?.name_hi || 'अनुभाग'}' में सफलतापूर्वक आवंटित किया गया!`);
     } catch (err) {
       alert("आवंटन में त्रुटि: " + err.message);
@@ -188,8 +222,11 @@ export const SectionMaster = () => {
   };
 
   const handleUnassignStaff = async (sectionId, staffName) => {
+    const targetSecId = sectionId || getActiveSectionId();
+    if (!targetSecId || !staffName) return;
+
     try {
-      await api.unassignStaffFromSection(sectionId, staffName);
+      await api.unassignStaffFromSection(targetSecId, staffName);
       await Promise.all([loadSections(), loadStaffPool()]);
       showToast(`'${staffName}' को अनुभाग से हटा दिया गया`);
     } catch (err) {
@@ -197,69 +234,146 @@ export const SectionMaster = () => {
     }
   };
 
-  // Drag and Drop handlers for Studio
+  // Drag and Drop handlers with Drag Ref & Global State
   const handleDragStart = (e, staff) => {
+    draggedStaffRef.current = staff;
+    window.__activeDraggedStaff = staff;
     setDraggedStaff(staff);
-    e.dataTransfer.setData('text/plain', JSON.stringify(staff));
+    try {
+      e.dataTransfer.setData('application/json', JSON.stringify(staff));
+      e.dataTransfer.setData('text/plain', JSON.stringify(staff));
+    } catch (err) {
+      console.warn("dataTransfer error:", err);
+    }
     e.dataTransfer.effectAllowed = 'copyMove';
+  };
+
+  const handleDragEnd = () => {
+    setDraggedStaff(null);
+    draggedStaffRef.current = null;
+    window.__activeDraggedStaff = null;
+    dragEnterCounter.current = 0;
+    setIsDropTargetHovered(false);
+    setDragHoveredSectionId(null);
+  };
+
+  const handleDragEnter = (e) => {
+    e.preventDefault();
+    dragEnterCounter.current += 1;
+    setIsDropTargetHovered(true);
   };
 
   const handleDragOver = (e) => {
     e.preventDefault();
     e.dataTransfer.dropEffect = 'copy';
-    setIsDropTargetHovered(true);
   };
 
-  const handleDragLeave = () => {
-    setIsDropTargetHovered(false);
-  };
-
-  const handleDropOnActiveSection = (e) => {
+  const handleDragLeave = (e) => {
     e.preventDefault();
+    dragEnterCounter.current -= 1;
+    if (dragEnterCounter.current <= 0) {
+      dragEnterCounter.current = 0;
+      setIsDropTargetHovered(false);
+    }
+  };
+
+  const handleDropOnActiveSection = async (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    dragEnterCounter.current = 0;
     setIsDropTargetHovered(false);
-    let staff = draggedStaff;
+
+    let staff = draggedStaffRef.current || window.__activeDraggedStaff || draggedStaff;
     if (!staff) {
       try {
-        const raw = e.dataTransfer.getData('text/plain');
+        const raw = e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
         if (raw) staff = JSON.parse(raw);
       } catch (err) {
-        console.error(err);
+        console.error("Drop parse error:", err);
       }
     }
-    if (staff && selectedAllocSectionId) {
-      handleAssignStaff(selectedAllocSectionId, staff);
+
+    const targetSecId = getActiveSectionId();
+    if (!staff) {
+      showToast("⚠️ कृपया कर्मचारी कार्ड को खींचकर यहाँ छोड़ें");
+      return;
     }
-    setDraggedStaff(null);
+    if (!targetSecId) {
+      showToast("⚠️ कृपया पहले एक अनुभाग का चयन करें");
+      return;
+    }
+
+    await handleAssignStaff(targetSecId, staff);
+    handleDragEnd();
+  };
+
+  // Direct drop onto any section card/row
+  const handleDropOnSpecificSection = async (e, secId) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setDragHoveredSectionId(null);
+    if (rowDragCounters.current[secId]) rowDragCounters.current[secId] = 0;
+
+    let staff = draggedStaffRef.current || window.__activeDraggedStaff || draggedStaff;
+    if (!staff) {
+      try {
+        const raw = e.dataTransfer.getData('application/json') || e.dataTransfer.getData('text/plain');
+        if (raw) staff = JSON.parse(raw);
+      } catch (err) {
+        console.error("Drop parse error:", err);
+      }
+    }
+
+    if (staff && secId) {
+      await handleAssignStaff(secId, staff);
+    }
+    handleDragEnd();
   };
 
   // Drag directly onto a table row in the main Section Master table
-  const handleTableRowDragOver = (e, secId) => {
+  const handleTableRowDragEnter = (e, secId) => {
     e.preventDefault();
-    e.dataTransfer.dropEffect = 'copy';
+    rowDragCounters.current[secId] = (rowDragCounters.current[secId] || 0) + 1;
     setDragHoveredSectionId(secId);
   };
 
-  const handleTableRowDragLeave = (secId) => {
-    if (dragHoveredSectionId === secId) setDragHoveredSectionId(null);
+  const handleTableRowDragOver = (e, secId) => {
+    e.preventDefault();
+    e.dataTransfer.dropEffect = 'copy';
+    if (dragHoveredSectionId !== secId) {
+      setDragHoveredSectionId(secId);
+    }
   };
 
-  const handleTableRowDrop = (e, secId) => {
+  const handleTableRowDragLeave = (e, secId) => {
     e.preventDefault();
-    setDragHoveredSectionId(null);
-    let staff = draggedStaff;
-    if (!staff) {
-      try {
-        const raw = e.dataTransfer.getData('text/plain');
-        if (raw) staff = JSON.parse(raw);
-      } catch (err) {
-        console.error(err);
-      }
+    rowDragCounters.current[secId] = (rowDragCounters.current[secId] || 0) - 1;
+    if (rowDragCounters.current[secId] <= 0) {
+      rowDragCounters.current[secId] = 0;
+      if (dragHoveredSectionId === secId) setDragHoveredSectionId(null);
     }
-    if (staff) {
-      handleAssignStaff(secId, staff);
-    }
-    setDraggedStaff(null);
   };
+
+  const handleTableRowDrop = async (e, secId) => {
+    await handleDropOnSpecificSection(e, secId);
+  };
+
+  // Filtered Staff Pool Calculation (Fixing the Missing Variable)
+  const filteredStaffPool = staffPool.filter(staff => {
+    if (staffSearchQuery.trim()) {
+      const q = staffSearchQuery.trim().toLowerCase();
+      const matchName = (staff.name_hi || '').toLowerCase().includes(q) || (staff.name_en || '').toLowerCase().includes(q);
+      const matchDes = (staff.designation || '').toLowerCase().includes(q);
+      const matchSec = (staff.assigned_section_name || '').toLowerCase().includes(q);
+      if (!matchName && !matchDes && !matchSec) return false;
+    }
+    if (staffDesignationFilter && staffDesignationFilter !== 'सभी') {
+      if (!(staff.designation || '').includes(staffDesignationFilter)) return false;
+    }
+    if (staffAssignedFilter === 'unassigned' && staff.is_assigned) return false;
+    if (staffAssignedFilter === 'assigned' && !staff.is_assigned) return false;
+    return true;
+  });
 
   const getDesignationBadgeClass = (des) => {
     if (!des) return 'bg-slate-100 text-slate-700 border-slate-200';
@@ -529,7 +643,23 @@ export const SectionMaster = () => {
             title="149 कर्मचारियों की सूची से किसी भी अनुभाग में ड्रैग एंड ड्रॉप द्वारा नाम आवंटित करें"
           >
             <Target className="w-4 h-4 text-white" />
-            <span>🎯 ड्रैग एंड ड्रॉप स्टाफ आवंटन</span>
+            <span>🎯 ड्रैग एंड ड्रॉप स्टूडियो</span>
+          </button>
+
+          <button
+            onClick={() => {
+              if (!isSideDrawerOpen) loadStaffPool();
+              setIsSideDrawerOpen(!isSideDrawerOpen);
+            }}
+            className={`flex items-center space-x-1.5 px-3.5 py-2 rounded-lg text-xs font-semibold shadow-sm transition cursor-pointer border ${
+              isSideDrawerOpen
+                ? 'bg-amber-100 text-amber-900 border-amber-400 font-bold'
+                : 'bg-white text-slate-700 hover:bg-slate-100 border-slate-300'
+            }`}
+            title="मुख्य तालिका पर सीधे ड्रैग एंड ड्रॉप करने के लिए कार्मिक ट्रे खोलें/बंद करें"
+          >
+            {isSideDrawerOpen ? <PanelRightClose className="w-3.5 h-3.5 text-amber-700" /> : <PanelRightOpen className="w-3.5 h-3.5 text-slate-600" />}
+            <span>{isSideDrawerOpen ? 'कार्मिक ट्रे बंद करें' : 'कार्मिक ट्रे (149 कार्मिक)'}</span>
           </button>
 
           <button
@@ -644,55 +774,59 @@ export const SectionMaster = () => {
         </div>
       </div>
 
-      {/* Sections Table */}
-      <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-slate-600">
-            <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
-              <tr>
-                <th className="px-3.5 py-3 w-10 text-center">क्र.सं.</th>
-                <th className="px-3.5 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
-                <th className="px-3.5 py-3">अनुभाग कोड</th>
-                <th className="px-3.5 py-3">एसएओ (SAO)</th>
-                <th className="px-3.5 py-3">एएओ (AAO)</th>
-                <th className="px-3.5 py-3">पदस्थापित अधिकारी व कर्मचारी (Personnel)</th>
-                <th className="px-3.5 py-3">स्थान / कमरा</th>
-                <th className="px-3.5 py-3">संपर्क</th>
-                <th className="px-3.5 py-3 text-center">स्थिति</th>
-                <th className="px-3.5 py-3 text-right">कार्रवाई</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {loading ? (
+      {/* Sections Table Container with Side Staff Tray */}
+      <div className="flex flex-col lg:flex-row gap-4 items-start">
+        
+        {/* Main Table */}
+        <div className="flex-1 w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-slate-600">
+              <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
                 <tr>
-                  <td colSpan={10} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
+                  <th className="px-3.5 py-3 w-10 text-center">क्र.सं.</th>
+                  <th className="px-3.5 py-3">अनुभाग का नाम (हिंदी व अंग्रेजी)</th>
+                  <th className="px-3.5 py-3">अनुभाग कोड</th>
+                  <th className="px-3.5 py-3">एसएओ (SAO)</th>
+                  <th className="px-3.5 py-3">एएओ (AAO)</th>
+                  <th className="px-3.5 py-3">पदस्थापित अधिकारी व कर्मचारी (Personnel)</th>
+                  <th className="px-3.5 py-3">स्थान / कमरा</th>
+                  <th className="px-3.5 py-3">संपर्क</th>
+                  <th className="px-3.5 py-3 text-center">स्थिति</th>
+                  <th className="px-3.5 py-3 text-right">कार्रवाई</th>
                 </tr>
-              ) : sections.length === 0 ? (
-                <tr>
-                  <td colSpan={10} className="px-4 py-12 text-center">
-                    <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
-                    <p className="text-sm font-semibold text-slate-700">अभी तक कोई अनुभाग दर्ज नहीं किया गया है</p>
-                    <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
-                      आप ऊपर दिए गए <strong>"मानक अनुभाग जोड़ें"</strong> बटन पर क्लिक करके सामान्य सरकारी अनुभागों को एक क्लिक में जोड़ सकते हैं।
-                    </p>
-                    <button
-                      onClick={handleSeedDefaults}
-                      className="mt-3 inline-flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white font-medium px-4 py-2 rounded-lg text-xs shadow transition"
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {loading ? (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-8 text-center text-slate-400">अनुभाग लोड हो रहे हैं...</td>
+                  </tr>
+                ) : sections.length === 0 ? (
+                  <tr>
+                    <td colSpan={10} className="px-4 py-12 text-center">
+                      <Building2 className="w-10 h-10 text-slate-300 mx-auto mb-2" />
+                      <p className="text-sm font-semibold text-slate-700">अभी तक कोई अनुभाग दर्ज नहीं किया गया है</p>
+                      <p className="text-xs text-slate-400 mt-1 max-w-md mx-auto">
+                        आप ऊपर दिए गए <strong>"मानक अनुभाग जोड़ें"</strong> बटन पर क्लिक करके सामान्य सरकारी अनुभागों को एक क्लिक में जोड़ सकते हैं।
+                      </p>
+                      <button
+                        onClick={handleSeedDefaults}
+                        className="mt-3 inline-flex items-center space-x-1.5 bg-amber-500 hover:bg-amber-600 text-white font-medium px-4 py-2 rounded-lg text-xs shadow transition"
+                      >
+                        <Sparkles className="w-3.5 h-3.5" />
+                        <span>मानक सरकारी अनुभाग अभी जोड़ें</span>
+                      </button>
+                    </td>
+                  </tr>
+                ) : (
+                  sections.map((sec, idx) => (
+                    <tr 
+                      key={sec.id} 
+                      onDragEnter={(e) => handleTableRowDragEnter(e, sec.id)}
+                      onDragOver={(e) => handleTableRowDragOver(e, sec.id)}
+                      onDragLeave={(e) => handleTableRowDragLeave(sec.id)}
+                      onDrop={(e) => handleTableRowDrop(e, sec.id)}
+                      className={`transition ${dragHoveredSectionId === sec.id ? 'bg-amber-100 ring-2 ring-amber-500 scale-[1.002] shadow-sm' : 'hover:bg-slate-50/80'}`}
                     >
-                      <Sparkles className="w-3.5 h-3.5" />
-                      <span>मानक सरकारी अनुभाग अभी जोड़ें</span>
-                    </button>
-                  </td>
-                </tr>
-              ) : (
-                sections.map((sec, idx) => (
-                  <tr 
-                    key={sec.id} 
-                    onDragOver={(e) => handleTableRowDragOver(e, sec.id)}
-                    onDragLeave={() => handleTableRowDragLeave(sec.id)}
-                    onDrop={(e) => handleTableRowDrop(e, sec.id)}
-                    className={`transition ${dragHoveredSectionId === sec.id ? 'bg-amber-100/90 ring-2 ring-amber-500 scale-[1.002]' : 'hover:bg-slate-50/80'}`}
-                  >
                     <td className="px-3.5 py-3 text-center text-slate-400 font-mono">
                       {idx + 1}
                     </td>
@@ -867,6 +1001,79 @@ export const SectionMaster = () => {
             </tbody>
           </table>
         </div>
+      </div>
+
+      {/* Side Draggable Staff Drawer */}
+      {isSideDrawerOpen && (
+        <div className="w-full lg:w-80 bg-white rounded-xl border border-amber-300 shadow-xl p-3 shrink-0 flex flex-col h-[75vh] sticky top-4">
+          <div className="flex items-center justify-between pb-2 border-b border-slate-200">
+            <div className="flex items-center space-x-1.5">
+              <Users className="w-4 h-4 text-amber-600" />
+              <span className="font-bold text-xs text-slate-800">
+                कार्मिक ड्रैग पैलेट ({staffPool.length})
+              </span>
+            </div>
+            <button
+              onClick={() => setIsSideDrawerOpen(false)}
+              className="text-slate-400 hover:text-slate-600 p-1 cursor-pointer"
+              title="ट्रे बंद करें"
+            >
+              <X className="w-4 h-4" />
+            </button>
+          </div>
+
+          <div className="p-2 bg-amber-50 rounded-lg border border-amber-200 my-2 text-[10.5px] text-amber-900 flex items-start gap-1.5">
+            <Move className="w-3.5 h-3.5 text-amber-600 shrink-0 mt-0.5" />
+            <span>किसी भी कार्ड को खींचकर बाईं ओर किसी भी अनुभाग पंक्ति पर छोड़ें!</span>
+          </div>
+
+          {/* Quick search inside drawer */}
+          <div className="relative mb-2">
+            <input
+              type="text"
+              value={staffSearchQuery}
+              onChange={(e) => setStaffSearchQuery(e.target.value)}
+              placeholder="नाम/पदनाम से खोजें..."
+              className="w-full pl-7 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs focus:ring-1 focus:ring-rajbhasha-navy focus:outline-none"
+            />
+            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-2 top-2" />
+          </div>
+
+          {/* Draggable Cards List in Drawer */}
+          <div className="flex-1 overflow-y-auto space-y-1.5 pr-1">
+            {filteredStaffPool.map((staff) => (
+              <div
+                key={staff.id}
+                draggable={true}
+                onDragStart={(e) => handleDragStart(e, staff)}
+                onDragEnd={handleDragEnd}
+                className="bg-white rounded-lg p-2 border border-slate-200 hover:border-amber-400 hover:bg-amber-50/30 transition shadow-2xs cursor-grab active:cursor-grabbing flex items-center justify-between gap-1 select-none"
+                title="इसे खींचकर बाईं ओर किसी भी अनुभाग पंक्ति पर छोड़ें"
+              >
+                <div className="flex items-center space-x-1.5 min-w-0">
+                  <GripVertical className="w-3.5 h-3.5 text-slate-300 shrink-0" />
+                  <div className="min-w-0">
+                    <div className="font-bold text-slate-900 font-devanagari text-[11.5px] truncate">
+                      {staff.name_hi}
+                    </div>
+                    <div className="text-[10px] text-slate-500 truncate">
+                      {staff.designation}
+                    </div>
+                  </div>
+                </div>
+                {staff.assigned_section_name ? (
+                  <span className="text-[9px] bg-slate-100 text-slate-600 px-1 py-0.2 rounded truncate max-w-[80px]" title={staff.assigned_section_name}>
+                    {staff.assigned_section_name}
+                  </span>
+                ) : (
+                  <span className="text-[9px] text-blue-600 font-medium">उपलब्ध</span>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       </div>
 
       {/* Modal: Add / Edit Section */}
@@ -1611,23 +1818,27 @@ export const SectionMaster = () => {
                     </div>
                   ) : (
                     filteredStaffPool.map((staff) => {
-                      const activeSec = sections.find(s => s.id === selectedAllocSectionId);
+                      const activeSec = sections.find(s => s.id === selectedAllocSectionId) || sections[0];
                       const isAlreadyInActiveSec = activeSec?.officials?.some(o => o.name === staff.name_hi);
+                      const isCurrentlyDragged = draggedStaff?.id === staff.id;
 
                       return (
                         <div
                           key={staff.id}
                           draggable={true}
                           onDragStart={(e) => handleDragStart(e, staff)}
+                          onDragEnd={handleDragEnd}
                           className={`group bg-white rounded-xl p-2.5 border transition select-none flex items-center justify-between gap-2 shadow-2xs hover:shadow-md cursor-grab active:cursor-grabbing ${
-                            isAlreadyInActiveSec 
+                            isCurrentlyDragged
+                              ? 'opacity-50 ring-2 ring-amber-400 bg-amber-50'
+                              : isAlreadyInActiveSec 
                               ? 'border-emerald-300 bg-emerald-50/30' 
                               : 'border-slate-200 hover:border-amber-400 hover:bg-amber-50/20'
                           }`}
-                          title="इसे खींचकर (Drag) दाईं ओर अनुभाग में छोड़ें"
+                          title="🎯 इसे खींचकर (Drag) दाईं ओर अनुभाग में छोड़ें"
                         >
                           <div className="flex items-center space-x-2.5 min-w-0 flex-1">
-                            <div className="text-slate-300 group-hover:text-amber-500 transition shrink-0">
+                            <div className="text-slate-300 group-hover:text-amber-500 transition shrink-0 p-1">
                               <GripVertical className="w-4 h-4" />
                             </div>
 
@@ -1665,7 +1876,8 @@ export const SectionMaster = () => {
                           <div className="shrink-0">
                             {isAlreadyInActiveSec ? (
                               <button
-                                onClick={() => handleUnassignStaff(selectedAllocSectionId, staff.name_hi)}
+                                type="button"
+                                onClick={() => handleUnassignStaff(activeSec?.id, staff.name_hi)}
                                 className="px-2 py-1 text-[10.5px] font-semibold text-rose-600 hover:text-white hover:bg-rose-600 border border-rose-200 rounded-lg transition cursor-pointer"
                                 title="इस अनुभाग से हटाएं"
                               >
@@ -1673,7 +1885,8 @@ export const SectionMaster = () => {
                               </button>
                             ) : (
                               <button
-                                onClick={() => handleAssignStaff(selectedAllocSectionId, staff)}
+                                type="button"
+                                onClick={() => handleAssignStaff(activeSec?.id, staff)}
                                 className="px-2.5 py-1 text-[10.5px] font-bold text-amber-700 hover:text-white hover:bg-amber-600 bg-amber-50 border border-amber-300 rounded-lg transition flex items-center space-x-1 shadow-2xs cursor-pointer"
                                 title="इस अनुभाग में आवंटित करें"
                               >
@@ -1689,7 +1902,7 @@ export const SectionMaster = () => {
                 </div>
 
                 <div className="pt-2 border-t border-slate-200 text-[10.5px] text-slate-500 flex justify-between items-center shrink-0">
-                  <span>💡 किसी भी कार्ड को खींचकर दाईं ओर छोड़ें</span>
+                  <span>💡 किसी भी कार्ड को खींचकर (Drag) दाईं ओर छोड़ें</span>
                   <span className="font-mono">{filteredStaffPool.length} दिखाए गए</span>
                 </div>
               </div>
@@ -1746,27 +1959,80 @@ export const SectionMaster = () => {
                       </div>
                     </div>
 
+                    {/* Quick Section Switcher / Direct Drop Strip for All Sections */}
+                    <div className="mb-2 shrink-0">
+                      <div className="flex items-center justify-between mb-1">
+                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider flex items-center gap-1">
+                          <Layers className="w-3 h-3 text-indigo-500" />
+                          <span>सभी 25 अनुभाग (क्लिक करें या सीधे ड्रॉप करें):</span>
+                        </span>
+                      </div>
+                      <div className="flex gap-1.5 overflow-x-auto pb-1 text-[11px] no-scrollbar">
+                        {sections.map(s => {
+                          const isCur = s.id === (activeSec?.id);
+                          const isHovered = dragHoveredSectionId === s.id;
+                          return (
+                            <button
+                              key={s.id}
+                              type="button"
+                              onClick={() => setSelectedAllocSectionId(s.id)}
+                              onDragEnter={(e) => handleTableRowDragEnter(e, s.id)}
+                              onDragOver={(e) => handleTableRowDragOver(e, s.id)}
+                              onDragLeave={(e) => handleTableRowDragLeave(e, s.id)}
+                              onDrop={(e) => handleTableRowDrop(e, s.id)}
+                              className={`px-2.5 py-1 rounded-lg border text-left whitespace-nowrap transition-all cursor-pointer flex items-center space-x-1.5 shrink-0 ${
+                                isHovered
+                                  ? 'bg-amber-400 text-slate-900 border-amber-600 scale-105 font-bold shadow-md'
+                                  : isCur
+                                  ? 'bg-rajbhasha-navy text-white border-rajbhasha-navy font-bold shadow-xs'
+                                  : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100 hover:border-slate-300'
+                              }`}
+                              title={`क्लिक करके '${s.name_hi}' चुनें अथवा सीधे इस पर कार्ड खींचकर छोड़ें`}
+                            >
+                              <span className="font-devanagari">{s.name_hi}</span>
+                              <span className={`text-[9.5px] px-1 py-0.2 rounded font-mono ${isCur ? 'bg-white/20 text-white' : 'bg-slate-200/80 text-slate-600'}`}>
+                                {s.officials?.length || 0}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* Interactive Drag & Drop Target Zone */}
                     <div
+                      onDragEnter={handleDragEnter}
                       onDragOver={handleDragOver}
                       onDragLeave={handleDragLeave}
                       onDrop={handleDropOnActiveSection}
                       className={`rounded-2xl border-2 border-dashed p-4 text-center transition-all duration-200 mb-3 shrink-0 flex flex-col items-center justify-center ${
                         isDropTargetHovered
-                          ? 'border-amber-500 bg-amber-50 shadow-lg scale-[1.01]'
+                          ? 'border-emerald-500 bg-emerald-50 shadow-xl scale-[1.01]'
+                          : draggedStaff
+                          ? 'border-amber-500 bg-amber-50/80 ring-4 ring-amber-300/40 animate-pulse'
                           : 'border-slate-300 hover:border-amber-400 bg-slate-50/70'
                       }`}
                     >
-                      <div className={`w-11 h-11 rounded-full flex items-center justify-center transition-transform ${
-                        isDropTargetHovered ? 'bg-amber-500 text-white scale-110 animate-bounce' : 'bg-white text-amber-600 shadow-sm'
+                      <div className={`w-11 h-11 rounded-full flex items-center justify-center pointer-events-none transition-transform ${
+                        isDropTargetHovered 
+                          ? 'bg-emerald-600 text-white scale-110 animate-bounce' 
+                          : draggedStaff 
+                          ? 'bg-amber-500 text-white scale-105 shadow-md' 
+                          : 'bg-white text-amber-600 shadow-sm'
                       }`}>
                         <Target className="w-6 h-6" />
                       </div>
-                      <h4 className="font-bold text-slate-800 text-xs mt-2">
-                        {isDropTargetHovered ? 'यहाँ छोड़ें (Drop Now)!' : 'अधिकारी कार्ड यहाँ खींचकर (Drag) छोड़ें (Drop)'}
+                      <h4 className="font-bold text-slate-800 text-xs mt-2 pointer-events-none">
+                        {isDropTargetHovered 
+                          ? '🎉 यहाँ छोड़ें (Drop to Assign Now)!' 
+                          : draggedStaff 
+                          ? `🎯 '${activeSec?.name_hi || 'अनुभाग'}' में जोड़ने के लिए यहाँ छोड़ें` 
+                          : 'अधिकारी कार्ड यहाँ खींचकर (Drag) छोड़ें (Drop)'}
                       </h4>
-                      <p className="text-[11px] text-slate-400 mt-0.5">
-                        बाईं ओर से किसी भी अधिकारी कार्ड को खींचकर यहाँ छोड़ें, अथवा कार्ड पर '+ जोड़ें' दबाएं।
+                      <p className="text-[11px] text-slate-500 mt-0.5 pointer-events-none">
+                        {draggedStaff 
+                          ? `छोड़ते ही '${draggedStaff.name_hi}' इस अनुभाग में पदस्थापित हो जाएंगे।` 
+                          : `बाईं ओर से किसी भी अधिकारी कार्ड को खींचकर यहाँ छोड़ें, अथवा कार्ड पर '+ जोड़ें' दबाएं।`}
                       </p>
                     </div>
 
@@ -1823,7 +2089,8 @@ export const SectionMaster = () => {
                               </div>
 
                               <button
-                                onClick={() => handleUnassignStaff(selectedAllocSectionId, off.name)}
+                                type="button"
+                                onClick={() => handleUnassignStaff(activeSec?.id, off.name)}
                                 className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition cursor-pointer shrink-0"
                                 title="आवंटन निरस्त करें"
                               >
