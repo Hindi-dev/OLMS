@@ -186,10 +186,11 @@
 
   // Enable cross-window Drag & Drop from mail.gov.in Inbox rows directly into Rajbhasha Dak Tracker
   function enableInboxRowDragging() {
-    const ROW_SEL = ".Row, tr.message, [id^='zli__'], [role='row']";
+    const ROW_SEL = ".Row, tr.message, [id^='zli__'], [role='row'], tr";
     const markRows = () => {
       document.querySelectorAll(ROW_SEL).forEach((row) => {
-        if (!row.getAttribute("draggable")) {
+        if (!row.getAttribute("data-rajbhasha-drag")) {
+          row.setAttribute("data-rajbhasha-drag", "1");
           row.setAttribute("draggable", "true");
         }
       });
@@ -198,31 +199,38 @@
     const obs = new MutationObserver(markRows);
     if (document.body) obs.observe(document.body, { childList: true, subtree: true });
 
-    document.addEventListener("dragstart", (e) => {
-      const row = e.target?.closest?.(ROW_SEL);
-      if (!row || !e.dataTransfer) return;
+    document.addEventListener(
+      "dragstart",
+      (e) => {
+        const row = e.target?.closest?.(ROW_SEL);
+        if (!row || !e.dataTransfer) return;
 
-      const subjEl = row.querySelector(".SubjectCol, .subject, [id*='__su'], [class*='Subject']");
-      const fromEl = row.querySelector(".FromCol, .from, .addrBubble, [id*='__fr'], [class*='From']");
-      const rawText = (row.innerText || "").replace(/\s+/g, " ").trim();
-      const subject = (subjEl?.innerText || rawText.slice(0, 120) || "mail.gov.in ईमेल").trim();
-      const sender = (fromEl?.innerText || "NIC वेबमेल प्रेषक").trim();
-      const idMatch = (row.id || "").match(/(\d{2,})/);
+        const subjEl = row.querySelector(".SubjectCol, .subject, [id*='__su'], [class*='Subject']");
+        const fromEl = row.querySelector(".FromCol, .from, .addrBubble, [id*='__fr'], [class*='From']");
+        const rawText = (row.innerText || "").replace(/\s+/g, " ").trim();
+        if (!rawText) return;
 
-      const payload = {
-        subject,
-        sender_name: sender,
-        sender_email: "",
-        body: rawText,
-        msg_id: idMatch ? idMatch[1] : null,
-        source_url: window.location.href,
-      };
-      try {
-        e.dataTransfer.setData("application/x-rajbhasha-govmail", JSON.stringify(payload));
-        e.dataTransfer.setData("text/plain", `Subject: ${subject}\nFrom: ${sender}\n\n${rawText}`);
-        e.dataTransfer.effectAllowed = "copy";
-      } catch (_) {}
-    });
+        const subject = (subjEl?.innerText || rawText.slice(0, 120) || "mail.gov.in ईमेल").trim();
+        const sender = (fromEl?.innerText || "NIC वेबमेल प्रेषक").trim();
+        const idMatch = (row.id || "").match(/(\d{2,})/);
+
+        // Use standard text/plain so Chrome/Edge preserves it across https://mail.gov.in -> http://localhost:8000
+        const structuredText = [
+          "[RAJBHASHA-GOVMAIL]",
+          `Subject: ${subject}`,
+          `From: ${sender}`,
+          `MsgId: ${idMatch ? idMatch[1] : ""}`,
+          `URL: ${window.location.href}`,
+          `Body: ${rawText}`,
+        ].join("\n");
+
+        try {
+          e.dataTransfer.setData("text/plain", structuredText);
+          e.dataTransfer.effectAllowed = "copy";
+        } catch (_) {}
+      },
+      true
+    );
   }
 
   enableInboxRowDragging();

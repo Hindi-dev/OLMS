@@ -76,6 +76,7 @@ export const DakTracker = () => {
   // Live mail.gov.in Import Hub (Folder Auto-Watch + Extension + Drag & Drop)
   const [isLiveImportOpen, setIsLiveImportOpen] = useState(false);
   const [isDraggingEml, setIsDraggingEml] = useState(false);
+  const dragCounterRef = useRef(0);
   const [watcherStatus, setWatcherStatus] = useState({
     enabled: false,
     watch_dir: '',
@@ -179,8 +180,70 @@ export const DakTracker = () => {
     }
   };
 
+  const importFromPlainOrHtmlText = async (rawText) => {
+    const cleanText = (rawText || '').trim();
+    if (!cleanText) return;
+    setIsImportingEml(true);
+    try {
+      const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let subject = lines[0] || 'mail.gov.in ईमेल';
+      let senderName = 'NIC वेबमेल प्रेषक';
+      let senderEmail = '';
+      let bodyText = cleanText;
+      let sourceUrl = 'https://mail.gov.in';
+
+      if (cleanText.startsWith('[RAJBHASHA-GOVMAIL]')) {
+        for (const line of lines) {
+          if (/^Subject:/i.test(line)) subject = line.replace(/^Subject:/i, '').trim() || subject;
+          else if (/^From:/i.test(line)) senderName = line.replace(/^From:/i, '').trim() || senderName;
+          else if (/^URL:/i.test(line)) sourceUrl = line.replace(/^URL:/i, '').trim() || sourceUrl;
+          else if (/^Body:/i.test(line)) bodyText = line.replace(/^Body:/i, '').trim() || bodyText;
+        }
+      } else {
+        for (const line of lines.slice(0, 8)) {
+          if (/^subject:/i.test(line)) subject = line.replace(/^subject:/i, '').trim() || subject;
+          if (/^from:/i.test(line)) senderName = line.replace(/^from:/i, '').trim() || senderName;
+          const emailMatch = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+          if (emailMatch && !senderEmail) senderEmail = emailMatch[0];
+        }
+      }
+
+      const dak = await api.importWebmailJson({
+        subject: subject.slice(0, 200),
+        sender_name: senderName.slice(0, 120),
+        sender_email: senderEmail,
+        body: bodyText,
+        source_url: sourceUrl
+      });
+      setSyncBanner({
+        type: 'success',
+        message: `✓ ईमेल सीधे डाक सं. ${dak.dak_unique_no} में आयातित: '${dak.subject_hi}'`
+      });
+      loadDak();
+    } catch (err) {
+      setSyncBanner({ type: 'error', message: 'ईमेल आयात त्रुटि: ' + err.message });
+    } finally {
+      setIsImportingEml(false);
+    }
+  };
+
+  const handlePasteImport = async () => {
+    try {
+      const clipText = await navigator.clipboard.readText();
+      if (!clipText || !clipText.trim()) {
+        setSyncBanner({ type: 'error', message: 'क्लिपबोर्ड खाली है। कृपया mail.gov.in से ईमेल कॉपी (Ctrl+C) करें।' });
+        return;
+      }
+      await importFromPlainOrHtmlText(clipText);
+    } catch (err) {
+      setSyncBanner({ type: 'error', message: 'क्लिपबोर्ड पढ़ने की अनुमति नहीं मिली — कृपया पेज पर Ctrl+V दबाएं।' });
+    }
+  };
+
   const handleUniversalDrop = async (e) => {
     e.preventDefault();
+    e.stopPropagation();
+    dragCounterRef.current = 0;
     setIsDraggingEml(false);
 
     // 1. Dropped .eml / .msg files
@@ -189,7 +252,7 @@ export const DakTracker = () => {
       return;
     }
 
-    // 2. Dropped structured email row from mail.gov.in Inbox (via extension)
+    // 2. Dropped structured email row from mail.gov.in Inbox (if same-origin/preserved)
     const govMailRaw = e.dataTransfer?.getData('application/x-rajbhasha-govmail');
     if (govMailRaw) {
       setIsImportingEml(true);
@@ -221,37 +284,12 @@ export const DakTracker = () => {
     const cleanText = plainText || htmlText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
     if (cleanText) {
-      setIsImportingEml(true);
-      try {
-        const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
-        let subject = lines[0] || 'mail.gov.in ईमेल';
-        let senderName = 'NIC वेबमेल प्रेषक';
-        let senderEmail = '';
-
-        for (const line of lines.slice(0, 6)) {
-          if (/^subject:/i.test(line)) subject = line.replace(/^subject:/i, '').trim() || subject;
-          if (/^from:/i.test(line)) senderName = line.replace(/^from:/i, '').trim() || senderName;
-          const emailMatch = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
-          if (emailMatch && !senderEmail) senderEmail = emailMatch[0];
-        }
-
-        const dak = await api.importWebmailJson({
-          subject: subject.slice(0, 200),
-          sender_name: senderName.slice(0, 120),
-          sender_email: senderEmail,
-          body: cleanText,
-          source_url: 'https://mail.gov.in'
-        });
-        setSyncBanner({
-          type: 'success',
-          message: `✓ ड्रैग-एंड-ड्रॉप द्वारा ईमेल डाक सं. ${dak.dak_unique_no} में आयातित: '${dak.subject_hi}'`
-        });
-        loadDak();
-      } catch (err) {
-        setSyncBanner({ type: 'error', message: 'ईमेल ड्रॉप आयात त्रुटि: ' + err.message });
-      } finally {
-        setIsImportingEml(false);
-      }
+      await importFromPlainOrHtmlText(cleanText);
+    } else {
+      setSyncBanner({
+        type: 'error',
+        message: 'ब्राउज़र ने ड्रैग डेटा ब्लॉक किया — कृपया mail.gov.in में ईमेल कॉपी (Ctrl+C) करके यहाँ पेस्ट (Ctrl+V) करें या एक्सटेंशन उपयोग करें।'
+      });
     }
   };
 
@@ -446,19 +484,33 @@ export const DakTracker = () => {
   return (
     <div
       className="space-y-6 relative"
+      onDragEnter={(e) => {
+        e.preventDefault();
+        dragCounterRef.current += 1;
+        setIsDraggingEml(true);
+      }}
       onDragOver={(e) => {
-        const types = Array.from(e.dataTransfer?.types || []);
-        if (types.includes('Files') || types.includes('application/x-rajbhasha-govmail') || types.includes('text/plain') || types.includes('text/html')) {
-          e.preventDefault();
-          setIsDraggingEml(true);
-        }
+        e.preventDefault();
+        if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
       }}
       onDragLeave={(e) => {
-        if (e.currentTarget === e.target) {
+        e.preventDefault();
+        dragCounterRef.current -= 1;
+        if (dragCounterRef.current <= 0) {
+          dragCounterRef.current = 0;
           setIsDraggingEml(false);
         }
       }}
       onDrop={handleUniversalDrop}
+      onPaste={(e) => {
+        const tag = (e.target?.tagName || '').toLowerCase();
+        if (tag === 'input' || tag === 'textarea') return;
+        const pasted = e.clipboardData?.getData('text/plain');
+        if (pasted && pasted.trim()) {
+          e.preventDefault();
+          importFromPlainOrHtmlText(pasted);
+        }
+      }}
     >
       {/* Full-Page Drag & Drop Overlay for .eml files & Gov Mail Inbox emails */}
       {isDraggingEml && (
@@ -564,7 +616,7 @@ export const DakTracker = () => {
       <div
         onDragOver={(e) => {
           e.preventDefault();
-          setIsDraggingEml(true);
+          if (e.dataTransfer) e.dataTransfer.dropEffect = 'copy';
         }}
         onDrop={handleUniversalDrop}
         className="bg-gradient-to-r from-amber-50 via-white to-indigo-50 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 transition shadow-2xs"
@@ -575,20 +627,29 @@ export const DakTracker = () => {
           </div>
           <div>
             <div className="font-bold text-xs text-slate-800">
-              📥 Gov Mail (mail.gov.in) इनबॉक्स ड्रैग-एंड-ड्रॉप ज़ोन
+              📥 Gov Mail (mail.gov.in) इनबॉक्स ड्रैग-एंड-ड्रॉप / पेस्ट ज़ोन
             </div>
             <div className="text-[11px] text-slate-500">
-              mail.gov.in के इनबॉक्स से किसी भी ईमेल पंक्ति, टेक्स्ट अथवा सेव की गई <strong>.eml</strong> फ़ाइल को सीधे यहाँ खींचकर छोड़ें (Drop)।
+              <strong>.eml फ़ाइल</strong> या <strong>mail.gov.in</strong> से ईमेल यहाँ ड्रॉप करें — अथवा ईमेल कॉपी (Ctrl+C) करके <strong>पेस्ट (Ctrl+V)</strong> करें।
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={() => emlInputRef.current?.click()}
-          className="px-3 py-1.5 bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer shadow-2xs"
-        >
-          या फ़ाइल चुनें (.eml)
-        </button>
+        <div className="flex items-center space-x-2 shrink-0">
+          <button
+            type="button"
+            onClick={handlePasteImport}
+            className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border border-indigo-300 rounded-lg text-[11px] font-semibold cursor-pointer shadow-2xs"
+          >
+            📋 क्लिपबोर्ड से पेस्ट करें
+          </button>
+          <button
+            type="button"
+            onClick={() => emlInputRef.current?.click()}
+            className="px-3 py-1.5 bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 rounded-lg text-[11px] font-semibold cursor-pointer shadow-2xs"
+          >
+            📁 .eml फ़ाइल चुनें
+          </button>
+        </div>
       </div>
 
       {/* Sync Banner notification */}
