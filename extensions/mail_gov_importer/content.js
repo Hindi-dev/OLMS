@@ -184,6 +184,49 @@
 
   injectFloatingButton();
 
+  // Enable cross-window Drag & Drop from mail.gov.in Inbox rows directly into Rajbhasha Dak Tracker
+  function enableInboxRowDragging() {
+    const ROW_SEL = ".Row, tr.message, [id^='zli__'], [role='row']";
+    const markRows = () => {
+      document.querySelectorAll(ROW_SEL).forEach((row) => {
+        if (!row.getAttribute("draggable")) {
+          row.setAttribute("draggable", "true");
+        }
+      });
+    };
+    markRows();
+    const obs = new MutationObserver(markRows);
+    if (document.body) obs.observe(document.body, { childList: true, subtree: true });
+
+    document.addEventListener("dragstart", (e) => {
+      const row = e.target?.closest?.(ROW_SEL);
+      if (!row || !e.dataTransfer) return;
+
+      const subjEl = row.querySelector(".SubjectCol, .subject, [id*='__su'], [class*='Subject']");
+      const fromEl = row.querySelector(".FromCol, .from, .addrBubble, [id*='__fr'], [class*='From']");
+      const rawText = (row.innerText || "").replace(/\s+/g, " ").trim();
+      const subject = (subjEl?.innerText || rawText.slice(0, 120) || "mail.gov.in ईमेल").trim();
+      const sender = (fromEl?.innerText || "NIC वेबमेल प्रेषक").trim();
+      const idMatch = (row.id || "").match(/(\d{2,})/);
+
+      const payload = {
+        subject,
+        sender_name: sender,
+        sender_email: "",
+        body: rawText,
+        msg_id: idMatch ? idMatch[1] : null,
+        source_url: window.location.href,
+      };
+      try {
+        e.dataTransfer.setData("application/x-rajbhasha-govmail", JSON.stringify(payload));
+        e.dataTransfer.setData("text/plain", `Subject: ${subject}\nFrom: ${sender}\n\n${rawText}`);
+        e.dataTransfer.effectAllowed = "copy";
+      } catch (_) {}
+    });
+  }
+
+  enableInboxRowDragging();
+
   chrome.runtime?.onMessage?.addListener((msg, _sender, sendResponse) => {
     if (msg && msg.action === "IMPORT_CURRENT_EMAIL") {
       importCurrentEmail().then(() => sendResponse({ ok: true }));

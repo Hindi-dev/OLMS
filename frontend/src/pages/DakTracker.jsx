@@ -179,6 +179,82 @@ export const DakTracker = () => {
     }
   };
 
+  const handleUniversalDrop = async (e) => {
+    e.preventDefault();
+    setIsDraggingEml(false);
+
+    // 1. Dropped .eml / .msg files
+    if (e.dataTransfer?.files?.length > 0) {
+      await handleBatchEmlFiles(e.dataTransfer.files);
+      return;
+    }
+
+    // 2. Dropped structured email row from mail.gov.in Inbox (via extension)
+    const govMailRaw = e.dataTransfer?.getData('application/x-rajbhasha-govmail');
+    if (govMailRaw) {
+      setIsImportingEml(true);
+      try {
+        const parsed = JSON.parse(govMailRaw);
+        const dak = await api.importWebmailJson({
+          subject: parsed.subject || 'mail.gov.in ईमेल',
+          sender_name: parsed.sender_name || 'NIC वेबमेल प्रेषक',
+          sender_email: parsed.sender_email || '',
+          body: parsed.body || '',
+          source_url: parsed.source_url || 'https://mail.gov.in'
+        });
+        setSyncBanner({
+          type: 'success',
+          message: `✓ mail.gov.in इनबॉक्स से ईमेल सीधे डाक सं. ${dak.dak_unique_no} में आयातित: '${dak.subject_hi}'`
+        });
+        loadDak();
+      } catch (err) {
+        setSyncBanner({ type: 'error', message: 'ईमेल ड्रॉप आयात त्रुटि: ' + err.message });
+      } finally {
+        setIsImportingEml(false);
+      }
+      return;
+    }
+
+    // 3. Dropped plain text / HTML email snippet directly from mail.gov.in inbox
+    const plainText = (e.dataTransfer?.getData('text/plain') || '').trim();
+    const htmlText = (e.dataTransfer?.getData('text/html') || '').trim();
+    const cleanText = plainText || htmlText.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+    if (cleanText) {
+      setIsImportingEml(true);
+      try {
+        const lines = cleanText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        let subject = lines[0] || 'mail.gov.in ईमेल';
+        let senderName = 'NIC वेबमेल प्रेषक';
+        let senderEmail = '';
+
+        for (const line of lines.slice(0, 6)) {
+          if (/^subject:/i.test(line)) subject = line.replace(/^subject:/i, '').trim() || subject;
+          if (/^from:/i.test(line)) senderName = line.replace(/^from:/i, '').trim() || senderName;
+          const emailMatch = line.match(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/);
+          if (emailMatch && !senderEmail) senderEmail = emailMatch[0];
+        }
+
+        const dak = await api.importWebmailJson({
+          subject: subject.slice(0, 200),
+          sender_name: senderName.slice(0, 120),
+          sender_email: senderEmail,
+          body: cleanText,
+          source_url: 'https://mail.gov.in'
+        });
+        setSyncBanner({
+          type: 'success',
+          message: `✓ ड्रैग-एंड-ड्रॉप द्वारा ईमेल डाक सं. ${dak.dak_unique_no} में आयातित: '${dak.subject_hi}'`
+        });
+        loadDak();
+      } catch (err) {
+        setSyncBanner({ type: 'error', message: 'ईमेल ड्रॉप आयात त्रुटि: ' + err.message });
+      } finally {
+        setIsImportingEml(false);
+      }
+    }
+  };
+
   // New Dak form
   const [newDak, setNewDak] = useState({
     subject_hi: '',
@@ -371,7 +447,8 @@ export const DakTracker = () => {
     <div
       className="space-y-6 relative"
       onDragOver={(e) => {
-        if (e.dataTransfer?.types?.includes('Files')) {
+        const types = Array.from(e.dataTransfer?.types || []);
+        if (types.includes('Files') || types.includes('application/x-rajbhasha-govmail') || types.includes('text/plain') || types.includes('text/html')) {
           e.preventDefault();
           setIsDraggingEml(true);
         }
@@ -381,22 +458,16 @@ export const DakTracker = () => {
           setIsDraggingEml(false);
         }
       }}
-      onDrop={(e) => {
-        if (e.dataTransfer?.files?.length) {
-          e.preventDefault();
-          setIsDraggingEml(false);
-          handleBatchEmlFiles(e.dataTransfer.files);
-        }
-      }}
+      onDrop={handleUniversalDrop}
     >
-      {/* Full-Page Drag & Drop Overlay for .eml files */}
+      {/* Full-Page Drag & Drop Overlay for .eml files & Gov Mail Inbox emails */}
       {isDraggingEml && (
         <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-6 pointer-events-none">
           <div className="bg-white rounded-2xl border-4 border-dashed border-amber-500 p-10 text-center shadow-2xl max-w-md">
             <UploadCloud className="w-14 h-14 text-amber-500 mx-auto mb-3 animate-bounce" />
-            <h3 className="text-lg font-bold text-slate-900">.eml फ़ाइल(ें) यहाँ छोड़ें (Drop Here)</h3>
+            <h3 className="text-lg font-bold text-slate-900">यहाँ छोड़ें (Drop Email / .eml Here)</h3>
             <p className="text-xs text-slate-500 mt-1">
-              mail.gov.in से डाउनलोड की गई एक या अनेक .eml फ़ाइलें सीधे डाक ट्रैकर में आयात हो जाएंगी।
+              mail.gov.in इनबॉक्स से खींचा गया ईमेल अथवा .eml फ़ाइल सीधे डाक ट्रैकर में आयात हो जाएगी।
             </p>
           </div>
         </div>
@@ -487,6 +558,37 @@ export const DakTracker = () => {
             <span>नया डाक दर्ज करें</span>
           </button>
         </div>
+      </div>
+
+      {/* Always-Visible Gov Mail Inbox Drag & Drop Zone */}
+      <div
+        onDragOver={(e) => {
+          e.preventDefault();
+          setIsDraggingEml(true);
+        }}
+        onDrop={handleUniversalDrop}
+        className="bg-gradient-to-r from-amber-50 via-white to-indigo-50 border-2 border-dashed border-amber-300 hover:border-amber-500 rounded-xl px-4 py-3 flex flex-col sm:flex-row items-center justify-between gap-3 transition shadow-2xs"
+      >
+        <div className="flex items-center space-x-3">
+          <div className="w-9 h-9 rounded-lg bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+            <UploadCloud className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="font-bold text-xs text-slate-800">
+              📥 Gov Mail (mail.gov.in) इनबॉक्स ड्रैग-एंड-ड्रॉप ज़ोन
+            </div>
+            <div className="text-[11px] text-slate-500">
+              mail.gov.in के इनबॉक्स से किसी भी ईमेल पंक्ति, टेक्स्ट अथवा सेव की गई <strong>.eml</strong> फ़ाइल को सीधे यहाँ खींचकर छोड़ें (Drop)।
+            </div>
+          </div>
+        </div>
+        <button
+          type="button"
+          onClick={() => emlInputRef.current?.click()}
+          className="px-3 py-1.5 bg-white hover:bg-amber-50 text-amber-900 border border-amber-300 rounded-lg text-[11px] font-semibold shrink-0 cursor-pointer shadow-2xs"
+        >
+          या फ़ाइल चुनें (.eml)
+        </button>
       </div>
 
       {/* Sync Banner notification */}
