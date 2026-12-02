@@ -341,13 +341,13 @@ export const TrainingRoster = () => {
           <table className="w-full text-left text-xs text-slate-600">
             <thead className="bg-slate-50 text-slate-700 font-semibold border-b border-slate-200">
               <tr>
-                <th className="px-4 py-3">कर्मचारी कोड</th>
+                <th className="px-4 py-3">क्र.सं. / क्रमांक</th>
                 <th className="px-4 py-3">नाम (हिंदी / English)</th>
-                <th className="px-4 py-3">पदनाम एवं विभाग</th>
+                <th className="px-4 py-3">पदनाम एवं स्थान</th>
                 <th className="px-4 py-3">वर्ग (Category)</th>
                 <th className="px-4 py-3">मातृभाषा</th>
-                <th className="px-4 py-3">हिंदी ज्ञान स्तर</th>
-                <th className="px-4 py-3">टंकण/स्टेनो</th>
+                <th className="px-4 py-3">स्तर (Level)</th>
+                <th className="px-4 py-3">कार्यशाला / टिप्पणी</th>
                 <th className="px-4 py-3 text-right">कार्रवाई</th>
               </tr>
             </thead>
@@ -361,9 +361,37 @@ export const TrainingRoster = () => {
                   <td colSpan={8} className="px-4 py-8 text-center text-slate-400">कोई कर्मचारी रिकॉर्ड नहीं मिला</td>
                 </tr>
               ) : (
-                employees.map((emp) => (
+                employees.map((emp) => {
+                  const lvl = emp.hindi_knowledge_level || 'Proficient';
+                  const lvlBadge =
+                    lvl === 'पारंगत'
+                      ? { cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200', text: 'पारंगत' }
+                      : lvl === 'प्रवीणता'
+                      ? { cls: 'bg-indigo-50 text-indigo-700 border border-indigo-200', text: 'प्रवीणता' }
+                      : lvl === 'कार्यसाधक'
+                      ? { cls: 'bg-amber-50 text-amber-800 border border-amber-200', text: 'कार्यसाधक' }
+                      : lvl === 'Proficient'
+                      ? { cls: 'bg-emerald-50 text-emerald-700 border border-emerald-200', text: 'कार्यसाधक ज्ञान' }
+                      : lvl === 'Working'
+                      ? { cls: 'bg-blue-50 text-blue-700 border border-blue-200', text: 'कामकाजी ज्ञान' }
+                      : { cls: 'bg-rose-50 text-rose-700 border border-rose-200', text: 'अपेक्षित' };
+                  const catLabel =
+                    emp.employee_category === 'A'
+                      ? 'क वर्ग (A)'
+                      : emp.employee_category === 'B'
+                      ? 'ख वर्ग (B)'
+                      : emp.employee_category === 'C'
+                      ? 'ग वर्ग (C)'
+                      : 'घ वर्ग (D)';
+
+                  return (
                   <tr key={emp.id} className="hover:bg-slate-50/80 transition">
-                    <td className="px-4 py-3 font-mono font-medium text-slate-900">{emp.emp_code}</td>
+                    <td className="px-4 py-3 font-mono font-medium text-slate-900">
+                      <div>{emp.emp_code}</div>
+                      {emp.hq_serial_no ? (
+                        <div className="text-[10px] text-slate-400">क्र. {emp.hq_serial_no}</div>
+                      ) : null}
+                    </td>
                     <td className="px-4 py-3">
                       <div className="font-bold text-slate-900 font-devanagari">{emp.name_hi}</div>
                       <div className="text-[11px] text-slate-400">{emp.name_en}</div>
@@ -382,25 +410,28 @@ export const TrainingRoster = () => {
                           ? 'bg-amber-100 text-amber-800'
                           : 'bg-rose-100 text-rose-800'
                       }`}>
-                        {emp.employee_category} वर्ग
+                        {catLabel}
                       </span>
                     </td>
                     <td className="px-4 py-3">{emp.mother_tongue || '-'}</td>
                     <td className="px-4 py-3">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-medium ${
-                        emp.hindi_knowledge_level === 'Proficient'
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : emp.hindi_knowledge_level === 'Working'
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : 'bg-rose-50 text-rose-700 border border-rose-200'
-                      }`}>
-                        {emp.hindi_knowledge_level === 'Proficient' ? 'कार्यसाधक ज्ञान' : emp.hindi_knowledge_level === 'Working' ? 'कामकाजी ज्ञान' : 'अपेक्षित'}
+                      <span className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${lvlBadge.cls}`}>
+                        {lvlBadge.text}
                       </span>
                     </td>
-                    <td className="px-4 py-3 text-[11px]">
-                      {emp.is_typist ? <span className="text-amber-700 font-semibold block">टंकक (Typist)</span> : null}
-                      {emp.is_stenographer ? <span className="text-blue-700 font-semibold block">स्टेनो (Steno)</span> : null}
-                      {!emp.is_typist && !emp.is_stenographer ? <span className="text-slate-400">-</span> : null}
+                    <td className="px-4 py-3 text-[10.5px]">
+                      <div className="flex flex-wrap gap-1">
+                        {emp.workshop_23 ? <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-medium">का.23</span> : null}
+                        {emp.workshop_24 ? <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-medium">का.24</span> : null}
+                        {emp.workshop_25_1 ? <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-medium">का.25(1)</span> : null}
+                        {emp.workshop_25_2 ? <span className="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-medium">का.25(2)</span> : null}
+                        {emp.is_typist ? <span className="px-1.5 py-0.5 rounded bg-amber-50 text-amber-700 border border-amber-200 font-medium">टंकक</span> : null}
+                        {emp.is_stenographer ? <span className="px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 border border-blue-200 font-medium">स्टेनो</span> : null}
+                        {emp.remarks ? <span className="px-1.5 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 font-semibold">{emp.remarks}</span> : null}
+                        {!emp.workshop_23 && !emp.workshop_24 && !emp.workshop_25_1 && !emp.workshop_25_2 && !emp.is_typist && !emp.is_stenographer && !emp.remarks ? (
+                          <span className="text-slate-400">-</span>
+                        ) : null}
+                      </div>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <button
@@ -411,7 +442,8 @@ export const TrainingRoster = () => {
                       </button>
                     </td>
                   </tr>
-                ))
+                  );
+                })
               )}
             </tbody>
           </table>

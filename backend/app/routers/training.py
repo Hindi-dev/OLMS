@@ -74,6 +74,7 @@ DEFAULT_COURSES = [
     {"course_code": "PRABODH", "name_hi": "प्रबोध (Prabodh)", "name_en": "Prabodh Course", "duration_months": 6, "description": "प्रारंभिक हिंदी पाठ्यक्रम (Category D कर्मचारियों के लिए)"},
     {"course_code": "PRAVEEN", "name_hi": "प्रवीण (Praveen)", "name_en": "Praveen Course", "duration_months": 6, "description": "मध्यम हिंदी पाठ्यक्रम (Category C एवं उत्तीर्ण प्रबोध कर्मचारियों के लिए)"},
     {"course_code": "PRAGYA", "name_hi": "प्राज्ञ (Pragya)", "name_en": "Pragya Course", "duration_months": 6, "description": "उच्च हिंदी पाठ्यक्रम (Category B एवं उत्तीर्ण प्रवीण कर्मचारियों के लिए)"},
+    {"course_code": "PARANGAT", "name_hi": "पारंगत (Parangat)", "name_en": "Parangat Course", "duration_months": 6, "description": "छः माह का दीर्घकालिक पारंगत प्रशिक्षण कार्यक्रम"},
     {"course_code": "TYPING", "name_hi": "हिंदी टंकण (Hindi Typing)", "name_en": "Hindi Typing", "duration_months": 6, "description": "कनिष्ठ लिपिकों एवं टंककों के लिए अनिवार्य कंप्यूटर टंकण"},
     {"course_code": "STENO", "name_hi": "हिंदी आशुलिपि (Hindi Stenography)", "name_en": "Hindi Stenography", "duration_months": 12, "description": "अंग्रेजी आशुलिपिकों के लिए हिंदी स्टेनो प्रशिक्षण"}
 ]

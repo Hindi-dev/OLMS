@@ -14,6 +14,12 @@ class EmployeeBase(BaseModel):
     hindi_knowledge_level: Optional[str] = "Proficient"
     is_typist: Optional[bool] = False
     is_stenographer: Optional[bool] = False
+    hq_serial_no: Optional[int] = None
+    workshop_23: Optional[bool] = False
+    workshop_24: Optional[bool] = False
+    workshop_25_1: Optional[bool] = False
+    workshop_25_2: Optional[bool] = False
+    remarks: Optional[str] = None
     date_of_joining: Optional[date] = None
     is_active: Optional[bool] = True
 
@@ -38,6 +44,12 @@ class EmployeeUpdate(BaseModel):
     hindi_knowledge_level: Optional[str] = None
     is_typist: Optional[bool] = None
     is_stenographer: Optional[bool] = None
+    hq_serial_no: Optional[int] = None
+    workshop_23: Optional[bool] = None
+    workshop_24: Optional[bool] = None
+    workshop_25_1: Optional[bool] = None
+    workshop_25_2: Optional[bool] = None
+    remarks: Optional[str] = None
     date_of_joining: Optional[date] = None
     is_active: Optional[bool] = None
 

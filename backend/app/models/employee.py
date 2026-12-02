@@ -24,6 +24,12 @@ class Employee(Base):
     
     is_typist = Column(Boolean, default=False)
     is_stenographer = Column(Boolean, default=False)
+    hq_serial_no = Column(Integer, nullable=True) # क्रमांक (HQ/Mumbai serial)
+    workshop_23 = Column(Boolean, default=False)   # कार्यशाला23
+    workshop_24 = Column(Boolean, default=False)   # कार्यशाला24
+    workshop_25_1 = Column(Boolean, default=False) # कार्यशाला25 (1)
+    workshop_25_2 = Column(Boolean, default=False) # कार्यशाला25 (2)
+    remarks = Column(String(200), nullable=True)   # टिप्पणी (e.g. प्रस्तावित)
     date_of_joining = Column(Date, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)

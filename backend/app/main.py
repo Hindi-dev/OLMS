@@ -22,6 +22,26 @@ from backend.app.routers.sections import router as sections_router
 # Create all database tables
 Base.metadata.create_all(bind=engine)
 
+# Ensure new Employee columns exist on existing SQLite databases
+def _ensure_employee_columns():
+    from sqlalchemy import text
+    cols_to_add = [
+        ("hq_serial_no", "INTEGER"),
+        ("workshop_23", "BOOLEAN DEFAULT 0"),
+        ("workshop_24", "BOOLEAN DEFAULT 0"),
+        ("workshop_25_1", "BOOLEAN DEFAULT 0"),
+        ("workshop_25_2", "BOOLEAN DEFAULT 0"),
+        ("remarks", "VARCHAR(200)")
+    ]
+    with engine.connect() as conn:
+        existing = {row[1] for row in conn.execute(text("PRAGMA table_info(employees)"))}
+        for col_name, col_type in cols_to_add:
+            if col_name not in existing:
+                conn.execute(text(f"ALTER TABLE employees ADD COLUMN {col_name} {col_type}"))
+        conn.commit()
+
+_ensure_employee_columns()
+
 app = FastAPI(
     title="राजभाषा-प्रबंधक (Rajbhasha Prabandhak API)",
     description="Administrative Workflows, Compliance Tracking, Translation Operations & Document Conversion Engine",
