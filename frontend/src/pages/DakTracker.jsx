@@ -24,7 +24,11 @@ import {
   Eye,
   EyeOff,
   Check,
-  AlertTriangle
+  AlertTriangle,
+  FolderSync,
+  UploadCloud,
+  Puzzle,
+  Sparkles
 } from 'lucide-react';
 
 export const DakTracker = () => {
@@ -68,6 +72,112 @@ export const DakTracker = () => {
   const emlInputRef = useRef(null);
   const [isImportingEml, setIsImportingEml] = useState(false);
   const [sectionsList, setSectionsList] = useState([]);
+
+  // Live mail.gov.in Import Hub (Folder Auto-Watch + Extension + Drag & Drop)
+  const [isLiveImportOpen, setIsLiveImportOpen] = useState(false);
+  const [isDraggingEml, setIsDraggingEml] = useState(false);
+  const [watcherStatus, setWatcherStatus] = useState({
+    enabled: false,
+    watch_dir: '',
+    last_scan_at: null,
+    total_auto_imported: 0,
+    recent_files: []
+  });
+  const [watchDirInput, setWatchDirInput] = useState('');
+  const [isScanningFolder, setIsScanningFolder] = useState(false);
+
+  const loadWatcherStatus = async () => {
+    try {
+      const st = await api.getEmlWatcherStatus();
+      setWatcherStatus(st);
+      if (!watchDirInput && st.watch_dir) setWatchDirInput(st.watch_dir);
+    } catch (_) {}
+  };
+
+  useEffect(() => {
+    loadWatcherStatus();
+  }, []);
+
+  useEffect(() => {
+    if (!watcherStatus.enabled) return;
+    const prevCount = watcherStatus.total_auto_imported;
+    const timer = setInterval(async () => {
+      try {
+        const st = await api.getEmlWatcherStatus();
+        setWatcherStatus(st);
+        if (st.total_auto_imported > prevCount) {
+          loadDak();
+        }
+      } catch (_) {}
+    }, 5000);
+    return () => clearInterval(timer);
+  }, [watcherStatus.enabled, watcherStatus.total_auto_imported]);
+
+  const handleToggleWatcher = async () => {
+    try {
+      const st = await api.toggleEmlWatcher({
+        enabled: !watcherStatus.enabled,
+        watch_dir: watchDirInput || undefined
+      });
+      setWatcherStatus(st);
+      if (st.enabled) {
+        await handleScanFolderNow();
+      }
+    } catch (err) {
+      alert('ऑटो-वॉच त्रुटि: ' + err.message);
+    }
+  };
+
+  const handleScanFolderNow = async () => {
+    setIsScanningFolder(true);
+    try {
+      const res = await api.scanEmlFolder();
+      if (res.status) setWatcherStatus(res.status);
+      if (res.error) {
+        setSyncBanner({ type: 'error', message: res.error });
+      } else if (res.imported?.length > 0) {
+        setSyncBanner({
+          type: 'success',
+          message: `✓ फ़ोल्डर से ${res.imported.length} नई .eml फ़ाइलें सीधे डाक ट्रैकर में आयातित!`
+        });
+        loadDak();
+      } else {
+        setSyncBanner({
+          type: 'success',
+          message: `स्कैन पूर्ण: कोई नई .eml फ़ाइल नहीं मिली (${res.skipped || 0} पहले से आयातित)।`
+        });
+      }
+    } catch (err) {
+      setSyncBanner({ type: 'error', message: 'फ़ोल्डर स्कैन त्रुटि: ' + err.message });
+    } finally {
+      setIsScanningFolder(false);
+    }
+  };
+
+  const handleBatchEmlFiles = async (fileList) => {
+    const files = Array.from(fileList || []).filter(f =>
+      /\.(eml|msg|txt)$/i.test(f.name)
+    );
+    if (files.length === 0) {
+      setSyncBanner({ type: 'error', message: 'कृपया .eml या .msg फ़ाइल चुनें या ड्रॉप करें।' });
+      return;
+    }
+    setIsImportingEml(true);
+    try {
+      const fd = new FormData();
+      files.forEach(f => fd.append('files', f));
+      const res = await api.importEmlBatch(fd);
+      setSyncBanner({
+        type: 'success',
+        message: `✓ ${res.imported_count} .eml फ़ाइल(ें) डाक में आयातित${res.skipped_count ? ` (${res.skipped_count} डुप्लिकेट छोड़ी गईं)` : ''}।`
+      });
+      loadDak();
+    } catch (err) {
+      setSyncBanner({ type: 'error', message: 'ईमेल फ़ाइल (.eml) आयात त्रुटि: ' + err.message });
+    } finally {
+      setIsImportingEml(false);
+    }
+  };
 
   // New Dak form
   const [newDak, setNewDak] = useState({
@@ -258,7 +368,39 @@ export const DakTracker = () => {
   };
 
   return (
-    <div className="space-y-6">
+    <div
+      className="space-y-6 relative"
+      onDragOver={(e) => {
+        if (e.dataTransfer?.types?.includes('Files')) {
+          e.preventDefault();
+          setIsDraggingEml(true);
+        }
+      }}
+      onDragLeave={(e) => {
+        if (e.currentTarget === e.target) {
+          setIsDraggingEml(false);
+        }
+      }}
+      onDrop={(e) => {
+        if (e.dataTransfer?.files?.length) {
+          e.preventDefault();
+          setIsDraggingEml(false);
+          handleBatchEmlFiles(e.dataTransfer.files);
+        }
+      }}
+    >
+      {/* Full-Page Drag & Drop Overlay for .eml files */}
+      {isDraggingEml && (
+        <div className="fixed inset-0 z-50 bg-slate-900/70 backdrop-blur-xs flex items-center justify-center p-6 pointer-events-none">
+          <div className="bg-white rounded-2xl border-4 border-dashed border-amber-500 p-10 text-center shadow-2xl max-w-md">
+            <UploadCloud className="w-14 h-14 text-amber-500 mx-auto mb-3 animate-bounce" />
+            <h3 className="text-lg font-bold text-slate-900">.eml फ़ाइल(ें) यहाँ छोड़ें (Drop Here)</h3>
+            <p className="text-xs text-slate-500 mt-1">
+              mail.gov.in से डाउनलोड की गई एक या अनेक .eml फ़ाइलें सीधे डाक ट्रैकर में आयात हो जाएंगी।
+            </p>
+          </div>
+        </div>
+      )}
       
       {/* Top Header */}
       <div className="bg-white p-6 rounded-xl border border-slate-200 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -275,8 +417,16 @@ export const DakTracker = () => {
         <div className="flex flex-wrap items-center gap-2 shrink-0">
           <input
             type="file"
+            multiple
             ref={emlInputRef}
-            onChange={handleEmlUpload}
+            onChange={(e) => {
+              if (e.target.files?.length > 1) {
+                handleBatchEmlFiles(e.target.files);
+                if (emlInputRef.current) emlInputRef.current.value = '';
+              } else {
+                handleEmlUpload(e);
+              }
+            }}
             accept=".eml,.msg,.txt"
             className="hidden"
           />
@@ -289,6 +439,22 @@ export const DakTracker = () => {
           >
             <DownloadCloud className={`w-3.5 h-3.5 text-amber-700 ${isImportingEml ? 'animate-spin' : ''}`} />
             <span>{isImportingEml ? 'आयात हो रहा है...' : '.eml ईमेल फ़ाइल आयात'}</span>
+          </button>
+
+          <button
+            onClick={() => {
+              loadWatcherStatus();
+              setIsLiveImportOpen(true);
+            }}
+            className={`flex items-center space-x-1.5 font-semibold px-3.5 py-2 rounded-lg text-xs shadow-sm transition border cursor-pointer ${
+              watcherStatus.enabled
+                ? 'bg-emerald-50 hover:bg-emerald-100 text-emerald-900 border-emerald-400'
+                : 'bg-indigo-50 hover:bg-indigo-100 text-indigo-900 border-indigo-300'
+            }`}
+            title="mail.gov.in खुले होने पर सीधे .eml आयात (ऑटो-वॉच + ब्राउज़र एक्सटेंशन + ड्रैग-एंड-ड्रॉप)"
+          >
+            <FolderSync className={`w-3.5 h-3.5 ${watcherStatus.enabled ? 'text-emerald-600 animate-spin' : 'text-indigo-600'}`} />
+            <span>{watcherStatus.enabled ? '🟢 mail.gov.in लाइव ऑटो-सिंक चालू' : 'mail.gov.in लाइव आयात'}</span>
           </button>
 
           <button
@@ -1201,6 +1367,155 @@ export const DakTracker = () => {
 
             </form>
 
+          </div>
+        </div>
+      )}
+
+      {/* Modal: Live mail.gov.in Direct Import Hub */}
+      {isLiveImportOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+            <div className="bg-gradient-to-r from-slate-900 to-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron shrink-0">
+              <div className="flex items-center space-x-2.5">
+                <FolderSync className="w-5 h-5 text-amber-300" />
+                <div>
+                  <h3 className="font-bold text-sm text-white">
+                    mail.gov.in लाइव डायरेक्ट आयात केंद्र (Live Webmail Import Hub)
+                  </h3>
+                  <p className="text-[11px] text-slate-300">
+                    NIC वेबमेल (mail.gov.in) खुले रहने पर बिना VPN सीधे ईमेल व .eml फ़ाइलें डाक में आयात करें।
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setIsLiveImportOpen(false)}
+                className="text-slate-300 hover:text-white cursor-pointer"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/50">
+              {/* Method 1: Browser Extension for Open mail.gov.in Tab */}
+              <div className="bg-white p-4 rounded-xl border border-indigo-200 shadow-2xs space-y-2.5">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <Puzzle className="w-4 h-4 text-indigo-600" />
+                    <span className="font-bold text-slate-900 text-xs">
+                      विधि 1: mail.gov.in 1-क्लिक ब्राउज़र एक्सटेंशन (सबसे तेज़ — सीधे वेबमेल से)
+                    </span>
+                  </div>
+                  <a
+                    href="/api/dak/extension/download"
+                    download="mail_gov_dak_importer_extension.zip"
+                    className="inline-flex items-center space-x-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg text-[11px] shadow-2xs transition"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>एक्सटेंशन डाउनलोड करें (.zip)</span>
+                  </a>
+                </div>
+                <p className="text-[11px] text-slate-600 leading-relaxed">
+                  इसे Chrome / Edge में इंस्टॉल करने के बाद जब भी आप{' '}
+                  <a href="https://mail.gov.in" target="_blank" rel="noreferrer" className="text-indigo-700 underline font-semibold">mail.gov.in</a>{' '}
+                  खोलेंगे, तो वहाँ नीचे दाईं ओर <strong>"📥 डाक ट्रैकर में भेजें"</strong> बटन दिखेगा। उस पर 1 क्लिक करते ही खुला हुआ ईमेल (.eml सहित) सीधे यहाँ आ जाएगा!
+                </p>
+                <ol className="list-decimal list-inside text-[10.5px] text-slate-500 bg-slate-50 p-2.5 rounded-lg border border-slate-200 space-y-0.5">
+                  <li>ऊपर से <strong>एक्सटेंशन .zip</strong> डाउनलोड करके अनज़िप (Extract) करें।</li>
+                  <li>ब्राउज़र में <code>chrome://extensions</code> (या <code>edge://extensions</code>) खोलें और <strong>Developer mode</strong> ऑन करें।</li>
+                  <li><strong>Load unpacked</strong> पर क्लिक करके निकाला गया <code>mail_gov_importer</code> फ़ोल्डर चुनें।</li>
+                </ol>
+              </div>
+
+              {/* Method 2: Auto-Watch Downloads Folder */}
+              <div className="bg-white p-4 rounded-xl border border-emerald-200 shadow-2xs space-y-3">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <FolderSync className={`w-4 h-4 text-emerald-600 ${watcherStatus.enabled ? 'animate-spin' : ''}`} />
+                    <span className="font-bold text-slate-900 text-xs">
+                      विधि 2: Downloads फ़ोल्डर ऑटो-वॉच (mail.gov.in से .eml सेव करते ही स्वतः आयात)
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleToggleWatcher}
+                    className={`px-3 py-1.5 rounded-lg font-bold text-[11px] cursor-pointer transition ${
+                      watcherStatus.enabled
+                        ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                        : 'bg-slate-800 hover:bg-slate-900 text-white'
+                    }`}
+                  >
+                    {watcherStatus.enabled ? '🟢 ऑटो-वॉच चालू है (बंद करें)' : 'ऑटो-वॉच चालू करें'}
+                  </button>
+                </div>
+
+                <div className="flex flex-col sm:flex-row gap-2 items-stretch sm:items-center">
+                  <input
+                    type="text"
+                    value={watchDirInput}
+                    onChange={(e) => setWatchDirInput(e.target.value)}
+                    placeholder="उदा. C:\Users\USER\Downloads"
+                    className="flex-1 p-2 border border-slate-300 rounded-lg text-xs font-mono bg-slate-50"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleScanFolderNow}
+                    disabled={isScanningFolder}
+                    className="px-3.5 py-2 bg-amber-50 hover:bg-amber-100 text-amber-900 border border-amber-300 font-semibold rounded-lg text-xs cursor-pointer flex items-center justify-center space-x-1.5 shrink-0 disabled:opacity-50"
+                  >
+                    <RefreshCw className={`w-3.5 h-3.5 text-amber-700 ${isScanningFolder ? 'animate-spin' : ''}`} />
+                    <span>{isScanningFolder ? 'स्कैन हो रहा है...' : 'अभी स्कैन करें'}</span>
+                  </button>
+                </div>
+
+                <div className="text-[10.5px] text-slate-500 flex flex-wrap items-center justify-between gap-2">
+                  <span>अंतिम स्कैन: {watcherStatus.last_scan_at || 'अभी तक नहीं'}</span>
+                  <span>कुल स्वतः आयातित: <strong className="text-emerald-700">{watcherStatus.total_auto_imported}</strong></span>
+                </div>
+
+                {watcherStatus.recent_files?.length > 0 && (
+                  <div className="bg-emerald-50/60 border border-emerald-200 rounded-lg p-2.5 space-y-1 max-h-32 overflow-y-auto">
+                    <div className="text-[10.5px] font-bold text-emerald-900">हाल ही में स्वतः आयातित फ़ाइलें:</div>
+                    {watcherStatus.recent_files.map((rf, i) => (
+                      <div key={i} className="text-[10.5px] text-emerald-800 flex items-center justify-between">
+                        <span className="truncate">{rf.dak_unique_no} — {rf.subject}</span>
+                        <span className="font-mono text-[10px] text-emerald-600 shrink-0 ml-2">{rf.imported_at}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Method 3: Multi-File Drag & Drop */}
+              <div
+                onDragOver={(e) => e.preventDefault()}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  if (e.dataTransfer?.files?.length) {
+                    handleBatchEmlFiles(e.dataTransfer.files);
+                  }
+                }}
+                onClick={() => emlInputRef.current?.click()}
+                className="bg-white p-5 rounded-xl border-2 border-dashed border-amber-300 hover:border-amber-500 hover:bg-amber-50/30 transition text-center cursor-pointer"
+              >
+                <UploadCloud className="w-8 h-8 text-amber-600 mx-auto mb-1.5" />
+                <div className="font-bold text-slate-800 text-xs">
+                  विधि 3: एक या अनेक .eml फ़ाइलें यहाँ खींचकर छोड़ें (Drag & Drop) या क्लिक करके चुनें
+                </div>
+                <p className="text-[10.5px] text-slate-500 mt-0.5">
+                  डुप्लिकेट फ़ाइलें अपने आप छोड़ दी जाएंगी एवं संलग्नक (Attachments) सुरक्षित जुड़ जाएंगे।
+                </p>
+              </div>
+            </div>
+
+            <div className="p-3.5 bg-white border-t border-slate-200 flex justify-end shrink-0">
+              <button
+                type="button"
+                onClick={() => setIsLiveImportOpen(false)}
+                className="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-medium cursor-pointer"
+              >
+                बंद करें (Close)
+              </button>
+            </div>
           </div>
         </div>
       )}

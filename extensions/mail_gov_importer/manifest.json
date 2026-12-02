@@ -1,0 +1,31 @@
+{
+  "manifest_version": 3,
+  "name": "Rajbhasha Dak Importer (mail.gov.in)",
+  "version": "1.0.0",
+  "description": "Directly import opened emails (.eml) from NIC Webmail (mail.gov.in) into Rajbhasha Dak Tracker with 1 click.",
+  "permissions": ["activeTab", "scripting"],
+  "host_permissions": [
+    "https://mail.gov.in/*",
+    "https://*.mail.gov.in/*",
+    "https://email.gov.in/*",
+    "https://*.email.gov.in/*",
+    "http://localhost:8000/*",
+    "http://127.0.0.1:8000/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://mail.gov.in/*",
+        "https://*.mail.gov.in/*",
+        "https://email.gov.in/*",
+        "https://*.email.gov.in/*"
+      ],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "डाक ट्रैकर में आयात करें"
+  }
+}

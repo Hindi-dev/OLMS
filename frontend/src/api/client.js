@@ -47,6 +47,10 @@ export const api = {
   updateDak: (id, data) => fetchApi(`/api/dak/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   addDakAction: (id, data) => fetchApi(`/api/dak/${id}/actions`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   importEmlDak: (formData) => fetchApi('/api/dak/import-eml', { method: 'POST', body: formData }),
+  importEmlBatch: (formData) => fetchApi('/api/dak/import-eml-batch', { method: 'POST', body: formData }),
+  getEmlWatcherStatus: () => fetchApi('/api/dak/eml-watcher/status'),
+  scanEmlFolder: () => fetchApi('/api/dak/eml-watcher/scan', { method: 'POST' }),
+  toggleEmlWatcher: (data) => fetchApi('/api/dak/eml-watcher/toggle', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
 
   // Training Roster
   getCourses: () => fetchApi('/api/training/courses'),

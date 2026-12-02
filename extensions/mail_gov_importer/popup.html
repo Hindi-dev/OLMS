@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <style>
+    body { width: 280px; font-family: system-ui, sans-serif; padding: 14px; margin: 0; background: #f8fafc; color: #0f172a; }
+    h3 { margin: 0 0 6px; font-size: 14px; color: #102a54; }
+    p { margin: 0 0 12px; font-size: 12px; color: #475569; line-height: 1.4; }
+    button { width: 100%; padding: 10px; border: 0; border-radius: 8px; background: #102a54; color: #fff; font-weight: 700; font-size: 12.5px; cursor: pointer; }
+    button:hover { background: #1e3a8a; }
+    .note { margin-top: 10px; font-size: 11px; color: #64748b; }
+  </style>
+</head>
+<body>
+  <h3>राजभाषा डाक ट्रैकर इम्पोर्टर</h3>
+  <p>mail.gov.in में खुले हुए ईमेल (.eml) को सीधे डाक ट्रैकर (localhost:8000) में भेजें।</p>
+  <button id="sendBtn">📥 खुला हुआ ईमेल आयात करें</button>
+  <div class="note" id="status">सुनिश्चित करें कि राजभाषा-प्रबंधक ऐप चल रहा है।</div>
+  <script src="popup.js"></script>
+</body>
+</html>
