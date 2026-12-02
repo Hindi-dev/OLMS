@@ -37,7 +37,9 @@ import {
   HelpCircle,
   PanelRightOpen,
   PanelRightClose,
-  MousePointer
+  MousePointer,
+  LayoutGrid,
+  List
 } from 'lucide-react';
 
 const SANCTIONED_DESIGNATIONS = [
@@ -104,6 +106,7 @@ export const SectionMaster = () => {
   
   // Side staff drawer for direct dragging onto main table
   const [isSideDrawerOpen, setIsSideDrawerOpen] = useState(false);
+  const [sectionViewMode, setSectionViewMode] = useState('org'); // 'org' | 'table'
 
   // Refs for HTML5 Drag & Drop bulletproof handling
   const draggedStaffRef = useRef(null);
@@ -763,6 +766,29 @@ export const SectionMaster = () => {
             </select>
           </div>
 
+          <div className="flex items-center bg-slate-100 p-0.5 rounded-lg border border-slate-200">
+            <button
+              type="button"
+              onClick={() => setSectionViewMode('org')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition ${
+                sectionViewMode === 'org' ? 'bg-rajbhasha-navy text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" />
+              <span>संगठन चार्ट</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setSectionViewMode('table')}
+              className={`px-2.5 py-1 rounded-md text-[11px] font-semibold flex items-center space-x-1 cursor-pointer transition ${
+                sectionViewMode === 'table' ? 'bg-rajbhasha-navy text-white shadow-2xs' : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              <List className="w-3.5 h-3.5" />
+              <span>तालिका</span>
+            </button>
+          </div>
+
           <button
             onClick={loadSections}
             disabled={loading}
@@ -777,7 +803,114 @@ export const SectionMaster = () => {
       {/* Sections Table Container with Side Staff Tray */}
       <div className="flex flex-col lg:flex-row gap-4 items-start">
         
-        {/* Main Table */}
+        {/* Visual Org Chart View OR Main Table */}
+        {sectionViewMode === 'org' ? (
+          <div className="flex-1 w-full grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3 text-xs">
+            {loading ? (
+              <div className="col-span-full py-10 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
+                अनुभाग लोड हो रहे हैं...
+              </div>
+            ) : sections.length === 0 ? (
+              <div className="col-span-full py-10 text-center text-slate-400 bg-white rounded-xl border border-slate-200">
+                कोई अनुभाग नहीं मिला
+              </div>
+            ) : (
+              sections.map((sec) => (
+                <div
+                  key={sec.id}
+                  onDragEnter={(e) => handleTableRowDragEnter(e, sec.id)}
+                  onDragOver={(e) => handleTableRowDragOver(e, sec.id)}
+                  onDragLeave={(e) => handleTableRowDragLeave(e, sec.id)}
+                  onDrop={(e) => handleTableRowDrop(e, sec.id)}
+                  className={`bg-white rounded-xl border p-3.5 shadow-2xs transition flex flex-col justify-between gap-2.5 ${
+                    dragHoveredSectionId === sec.id
+                      ? 'border-amber-500 ring-2 ring-amber-400 bg-amber-50/40'
+                      : 'border-slate-200 hover:border-indigo-300'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-start justify-between gap-2 pb-2 border-b border-slate-100">
+                      <div className="min-w-0">
+                        <div className="font-bold text-slate-900 font-devanagari text-xs truncate">{sec.name_hi}</div>
+                        {sec.section_code && (
+                          <span className="inline-block mt-0.5 font-mono text-[10px] bg-slate-100 text-slate-700 px-1.5 py-0.2 rounded border border-slate-200">
+                            {sec.section_code}
+                          </span>
+                        )}
+                      </div>
+                      <span className="px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-mono font-bold text-[10px] shrink-0">
+                        {sec.officials?.length || 0} सदस्य
+                      </span>
+                    </div>
+
+                    {/* Supervisory Tier */}
+                    <div className="grid grid-cols-2 gap-1.5 my-2">
+                      <div className="p-2 rounded-lg bg-amber-50/70 border border-amber-200/80">
+                        <div className="text-[9.5px] font-bold text-amber-800 uppercase">एसएओ (SAO)</div>
+                        <div className="text-[11px] font-semibold text-slate-900 truncate mt-0.5">
+                          {sec.sao_name || 'नामित नहीं'}
+                        </div>
+                      </div>
+                      <div className="p-2 rounded-lg bg-indigo-50/70 border border-indigo-200/80">
+                        <div className="text-[9.5px] font-bold text-indigo-800 uppercase">एएओ (AAO)</div>
+                        <div className="text-[11px] font-semibold text-slate-900 truncate mt-0.5">
+                          {sec.aao_name || 'नामित नहीं'}
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Officials Tier */}
+                    <div className="flex flex-wrap gap-1 pt-1">
+                      {sec.officials && sec.officials.length > 0 ? (
+                        sec.officials.map((off) => (
+                          <span
+                            key={off.id}
+                            className={`inline-flex items-center space-x-1 px-1.5 py-0.5 rounded text-[10px] border ${getDesignationBadgeClass(off.designation)}`}
+                            title={off.designation || ''}
+                          >
+                            <User className="w-2.5 h-2.5 shrink-0" />
+                            <span className="truncate max-w-[115px]">{off.name}</span>
+                          </span>
+                        ))
+                      ) : (
+                        <span className="text-[10.5px] text-slate-400 italic">कोई अतिरिक्त कार्मिक आवंटित नहीं</span>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between pt-2 border-t border-slate-100">
+                    <button
+                      type="button"
+                      onClick={() => handleOpenAllocationStudio(sec.id)}
+                      className="text-[10.5px] font-semibold text-amber-800 bg-amber-50 hover:bg-amber-100 border border-amber-200 px-2 py-1 rounded-md flex items-center space-x-1 cursor-pointer"
+                    >
+                      <Target className="w-3 h-3" />
+                      <span>स्टाफ आवंटित करें</span>
+                    </button>
+                    <div className="flex items-center space-x-1">
+                      <button
+                        type="button"
+                        onClick={() => handleOpenOfficialsModal(sec)}
+                        className="p-1 text-indigo-600 hover:bg-indigo-50 rounded cursor-pointer"
+                        title="अधिकारी प्रबंधित करें"
+                      >
+                        <Users className="w-3.5 h-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleOpenEditModal(sec)}
+                        className="p-1 text-slate-500 hover:bg-slate-100 rounded cursor-pointer"
+                        title="संशोधित करें"
+                      >
+                        <Edit3 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        ) : (
         <div className="flex-1 w-full bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden text-xs">
           <div className="overflow-x-auto">
             <table className="w-full text-left text-slate-600">
@@ -1002,6 +1135,7 @@ export const SectionMaster = () => {
           </table>
         </div>
       </div>
+        )}
 
       {/* Side Draggable Staff Drawer */}
       {isSideDrawerOpen && (

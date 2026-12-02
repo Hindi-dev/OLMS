@@ -6,24 +6,24 @@ export const Navbar = ({ onOpenKrutiDev }) => {
   const { lang, toggleLanguage, t } = useLanguage();
 
   return (
-    <header className="bg-rajbhasha-navy text-white shadow-md border-b-4 border-rajbhasha-saffron sticky top-0 z-40">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header className="bg-rajbhasha-navy text-white shadow-md border-b-3 border-rajbhasha-saffron sticky top-0 z-40">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 h-13 flex items-center justify-between">
         
         {/* Left: Branding & National Emblem Motif */}
-        <div className="flex items-center space-x-3">
-          <div className="w-10 h-10 rounded-full bg-white/10 flex items-center justify-center border border-white/20 shadow-inner">
-            <span className="text-xl font-bold text-amber-300">रा</span>
+        <div className="flex items-center space-x-2.5">
+          <div className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center border border-white/20 shadow-inner">
+            <span className="text-base font-bold text-amber-300">रा</span>
           </div>
           <div>
             <div className="flex items-center space-x-2">
-              <h1 className="text-lg font-bold tracking-wide text-white flex items-center gap-1.5">
+              <h1 className="text-sm font-bold tracking-wide text-white flex items-center gap-1.5">
                 {t('appTitle')}
               </h1>
-              <span className="text-xs bg-amber-500/20 text-amber-300 px-2 py-0.5 rounded-full border border-amber-500/30 font-medium">
+              <span className="text-[10px] bg-amber-500/20 text-amber-300 px-1.5 py-0.5 rounded-full border border-amber-500/30 font-medium">
                 राजभाषा 2.0
               </span>
             </div>
-            <p className="text-xs text-slate-300 hidden sm:block">
+            <p className="text-[11px] text-slate-300 hidden sm:block">
               {t('appSubtitle')}
             </p>
           </div>

@@ -27,14 +27,14 @@ export const Sidebar = ({ currentTab, setCurrentTab }) => {
   ];
 
   return (
-    <aside className="w-64 bg-white border-r border-slate-200 flex flex-col shrink-0 min-h-[calc(100vh-4rem)]">
-      <div className="p-4 border-b border-slate-100">
-        <span className="text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
+    <aside className="w-56 bg-white border-r border-slate-200 flex flex-col shrink-0 min-h-[calc(100vh-3.5rem)]">
+      <div className="px-3.5 py-2.5 border-b border-slate-100">
+        <span className="text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
           कार्यक्षेत्र / Navigation
         </span>
       </div>
 
-      <nav className="p-3 space-y-1.5 flex-1">
+      <nav className="p-2.5 space-y-1 flex-1">
         {navItems.map((item) => {
           const Icon = item.icon;
           const isActive = currentTab === item.id;
@@ -42,7 +42,7 @@ export const Sidebar = ({ currentTab, setCurrentTab }) => {
             <button
               key={item.id}
               onClick={() => setCurrentTab(item.id)}
-              className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all ${
+              className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                 isActive
                   ? 'bg-rajbhasha-navy text-white shadow-sm'
                   : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
