@@ -59,6 +59,7 @@ export const api = {
   getEmployeeFullProfile: (id) => fetchApi(`/api/training/employees/${id}/full-profile`),
   updateEmployeeServiceStatus: (id, data) => fetchApi(`/api/training/employees/${id}/service-status`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   createEmployee: (data) => fetchApi('/api/training/employees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
+  updateEmployee: (id, data) => fetchApi(`/api/training/employees/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   getNominations: (params = '') => fetchApi(`/api/training/nominations${params}`),
   createNomination: (data) => fetchApi('/api/training/nominations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   updateNomination: (id, data) => fetchApi(`/api/training/nominations/${id}`, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),

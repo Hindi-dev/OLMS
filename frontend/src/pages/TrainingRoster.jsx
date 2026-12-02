@@ -25,7 +25,8 @@ import {
   Briefcase,
   BarChart3,
   LayoutGrid,
-  List
+  List,
+  Edit3
 } from 'lucide-react';
 
 export const TrainingRoster = () => {
@@ -47,6 +48,7 @@ export const TrainingRoster = () => {
 
   // Modals
   const [isEmpModalOpen, setIsEmpModalOpen] = useState(false);
+  const [editingEmp, setEditingEmp] = useState(null);
   const [isNomModalOpen, setIsNomModalOpen] = useState(false);
   const [selectedEmpForNom, setSelectedEmpForNom] = useState(null);
   const [sectionsList, setSectionsList] = useState([]);
@@ -79,7 +81,7 @@ export const TrainingRoster = () => {
   const [clearExisting, setClearExisting] = useState(false);
 
   // Form states
-  const [empForm, setEmpForm] = useState({
+  const DEFAULT_EMP_FORM = {
     emp_code: '',
     name_hi: '',
     name_en: '',
@@ -88,10 +90,18 @@ export const TrainingRoster = () => {
     employee_category: 'A',
     mother_tongue: '',
     hindi_qualification: 'Matriculation',
-    hindi_knowledge_level: 'Proficient',
+    hindi_knowledge_level: 'पारंगत',
+    service_status: 'Active',
+    hq_serial_no: '',
+    workshop_23: false,
+    workshop_24: false,
+    workshop_25_1: false,
+    workshop_25_2: false,
+    remarks: '',
     is_typist: false,
     is_stenographer: false
-  });
+  };
+  const [empForm, setEmpForm] = useState(DEFAULT_EMP_FORM);
 
   const [nomForm, setNomForm] = useState({
     course_id: '',
@@ -147,27 +157,60 @@ export const TrainingRoster = () => {
     }
   };
 
-  const handleCreateEmp = async (e) => {
+  const openAddEmpModal = () => {
+    setEditingEmp(null);
+    setEmpForm(DEFAULT_EMP_FORM);
+    setIsEmpModalOpen(true);
+  };
+
+  const openEditEmpModal = (emp) => {
+    setEditingEmp(emp);
+    setEmpForm({
+      emp_code: emp.emp_code || '',
+      name_hi: emp.name_hi || '',
+      name_en: emp.name_en || '',
+      designation: emp.designation || '',
+      department: emp.department || '',
+      employee_category: emp.employee_category || 'A',
+      mother_tongue: emp.mother_tongue || '',
+      hindi_qualification: emp.hindi_qualification || 'Matriculation',
+      hindi_knowledge_level: emp.hindi_knowledge_level || 'पारंगत',
+      service_status: emp.service_status || 'Active',
+      hq_serial_no: emp.hq_serial_no ?? '',
+      workshop_23: !!emp.workshop_23,
+      workshop_24: !!emp.workshop_24,
+      workshop_25_1: !!emp.workshop_25_1,
+      workshop_25_2: !!emp.workshop_25_2,
+      remarks: emp.remarks || '',
+      is_typist: !!emp.is_typist,
+      is_stenographer: !!emp.is_stenographer
+    });
+    setIsEmpModalOpen(true);
+  };
+
+  const handleSaveEmp = async (e) => {
     e.preventDefault();
+    const payload = {
+      ...empForm,
+      hq_serial_no: empForm.hq_serial_no === '' || empForm.hq_serial_no === null ? null : parseInt(empForm.hq_serial_no, 10),
+      remarks: empForm.remarks?.trim() || null
+    };
     try {
-      await api.createEmployee(empForm);
+      if (editingEmp) {
+        const { emp_code, ...updatePayload } = payload;
+        const updated = await api.updateEmployee(editingEmp.id, updatePayload);
+        if (profileData?.employee?.id === editingEmp.id) {
+          setProfileData(prev => ({ ...prev, employee: updated }));
+        }
+      } else {
+        await api.createEmployee(payload);
+      }
       setIsEmpModalOpen(false);
-      setEmpForm({
-        emp_code: '',
-        name_hi: '',
-        name_en: '',
-        designation: '',
-        department: '',
-        employee_category: 'A',
-        mother_tongue: '',
-        hindi_qualification: 'Matriculation',
-        hindi_knowledge_level: 'Proficient',
-        is_typist: false,
-        is_stenographer: false
-      });
+      setEditingEmp(null);
+      setEmpForm(DEFAULT_EMP_FORM);
       loadData();
     } catch (err) {
-      alert("कर्मचारी जोड़ने में त्रुटि: " + err.message);
+      alert((editingEmp ? "कर्मचारी विवरण अपडेट करने में त्रुटि: " : "कर्मचारी जोड़ने में त्रुटि: ") + err.message);
     }
   };
 
@@ -287,7 +330,7 @@ export const TrainingRoster = () => {
           </button>
 
           <button
-            onClick={() => setIsEmpModalOpen(true)}
+            onClick={openAddEmpModal}
             className="flex items-center space-x-1.5 bg-rajbhasha-navy hover:bg-slate-800 text-white font-medium px-3.5 py-2 rounded-lg text-xs shadow transition"
           >
             <Plus className="w-4 h-4 text-amber-400" />
@@ -667,14 +710,24 @@ export const TrainingRoster = () => {
                           <option value="Technically Resigned">तकनीकी त्यागपत्र</option>
                         </select>
 
-                        <button
-                          type="button"
-                          onClick={() => openEmployeeProfile(emp)}
-                          className="text-[10.5px] bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold px-2 py-0.5 rounded inline-flex items-center space-x-1 cursor-pointer"
-                        >
-                          <Eye className="w-3 h-3" />
-                          <span>विवरण</span>
-                        </button>
+                        <div className="flex items-center space-x-1">
+                          <button
+                            type="button"
+                            onClick={() => openEditEmpModal(emp)}
+                            className="text-[10.5px] bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 border border-slate-200 font-semibold px-1.5 py-0.5 rounded inline-flex items-center cursor-pointer"
+                            title="विवरण संशोधित करें (Edit Particulars)"
+                          >
+                            <Edit3 className="w-3 h-3" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => openEmployeeProfile(emp)}
+                            className="text-[10.5px] bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold px-2 py-0.5 rounded inline-flex items-center space-x-1 cursor-pointer"
+                          >
+                            <Eye className="w-3 h-3" />
+                            <span>विवरण</span>
+                          </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -820,6 +873,15 @@ export const TrainingRoster = () => {
                       <div className="flex items-center justify-end space-x-1.5">
                         <button
                           type="button"
+                          onClick={() => openEditEmpModal(emp)}
+                          className="text-xs bg-slate-100 hover:bg-amber-100 text-slate-700 hover:text-amber-900 border border-slate-200 font-semibold px-2 py-1 rounded shadow-2xs inline-flex items-center space-x-1 cursor-pointer transition"
+                          title="कार्मिक का विवरण संशोधित करें (Edit Particulars)"
+                        >
+                          <Edit3 className="w-3.5 h-3.5" />
+                          <span>संशोधित करें</span>
+                        </button>
+                        <button
+                          type="button"
                           onClick={() => openEmployeeProfile(emp)}
                           className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold px-2.5 py-1 rounded shadow-2xs inline-flex items-center space-x-1 cursor-pointer transition"
                           title="एक क्लिक में कर्मचारी का संपूर्ण विवरण देखें"
@@ -847,47 +909,62 @@ export const TrainingRoster = () => {
         );
       })()}
 
-      {/* Modal: Register New Employee */}
+      {/* Modal: Register / Edit Employee */}
       {isEmpModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-xl shadow-2xl max-w-lg w-full border border-slate-200 overflow-hidden text-xs">
-            <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron">
-              <h3 className="font-bold text-sm">नया कर्मचारी विवरण दर्ज करें</h3>
-              <button onClick={() => setIsEmpModalOpen(false)} className="text-slate-300 hover:text-white">
+          <div className="bg-white rounded-xl shadow-2xl max-w-2xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+            <div className="bg-rajbhasha-navy text-white px-5 py-3.5 flex items-center justify-between border-b-2 border-rajbhasha-saffron shrink-0">
+              <h3 className="font-bold text-sm">
+                {editingEmp ? `कार्मिक विवरण संशोधित करें — ${editingEmp.name_hi}` : 'नया कर्मचारी विवरण दर्ज करें'}
+              </h3>
+              <button onClick={() => setIsEmpModalOpen(false)} className="text-slate-300 hover:text-white cursor-pointer">
                 <X className="w-5 h-5" />
               </button>
             </div>
 
-            <form onSubmit={handleCreateEmp} className="p-5 space-y-3">
-              <div className="grid grid-cols-2 gap-3">
+            <form onSubmit={handleSaveEmp} className="p-5 space-y-3 overflow-y-auto flex-1">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">कर्मचारी कोड (Emp Code): *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">क्र.सं. (Emp Code): *</label>
                   <input
                     type="text"
                     required
+                    disabled={!!editingEmp}
                     value={empForm.emp_code}
                     onChange={(e) => setEmpForm({...empForm, emp_code: e.target.value})}
                     placeholder="उदा. EMP-1006"
+                    className="w-full p-2 border border-slate-300 rounded-lg disabled:bg-slate-100 disabled:text-slate-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">क्रमांक (HQ Serial No.):</label>
+                  <input
+                    type="number"
+                    value={empForm.hq_serial_no}
+                    onChange={(e) => setEmpForm({...empForm, hq_serial_no: e.target.value})}
+                    placeholder="उदा. 14"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">राष्ट्रपति आदेशानुसार वर्ग: *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">सेवा स्थिति (Service Status):</label>
                   <select
-                    value={empForm.employee_category}
-                    onChange={(e) => setEmpForm({...empForm, employee_category: e.target.value})}
+                    value={empForm.service_status}
+                    onChange={(e) => setEmpForm({...empForm, service_status: e.target.value})}
                     className="w-full p-2 border border-slate-300 rounded-lg bg-white"
                   >
-                    <option value="A">क वर्ग (Category A - Hindi Native)</option>
-                    <option value="B">ख वर्ग (Category B - Urdu/Punjabi)</option>
-                    <option value="C">ग वर्ग (Category C - Marathi/Bengali etc)</option>
-                    <option value="D">घ वर्ग (Category D - South Indian/Other)</option>
+                    <option value="Active">कार्यरत (Active)</option>
+                    <option value="On Deputation">प्रतिनियुक्ति पर (On Deputation)</option>
+                    <option value="Retired">सेवानिवृत्त (Retired)</option>
+                    <option value="Transferred">स्थानांतरित (Transferred)</option>
+                    <option value="Technically Resigned">तकनीकी त्यागपत्र (Tech. Resigned)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">नाम (हिंदी में): *</label>
                   <input
@@ -913,7 +990,7 @@ export const TrainingRoster = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">पदनाम (Designation): *</label>
                   <input
@@ -921,20 +998,20 @@ export const TrainingRoster = () => {
                     required
                     value={empForm.designation}
                     onChange={(e) => setEmpForm({...empForm, designation: e.target.value})}
-                    placeholder="उदा. वरिष्ठ लिपिक"
+                    placeholder="उदा. वरिष्ठ लेखापरीक्षक"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">विभाग / अनुभाग (Department / Section): *</label>
+                  <label className="block font-semibold text-slate-700 mb-1">स्थान / अनुभाग (Location / Section): *</label>
                   <input
                     type="text"
                     required
                     list="employee-sections-list"
                     value={empForm.department}
                     onChange={(e) => setEmpForm({...empForm, department: e.target.value})}
-                    placeholder="उदा. प्रशासन अनुभाग, स्थापना शाखा"
+                    placeholder="उदा. चर्चगेट, अहमदाबाद"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
                   <datalist id="employee-sections-list">
@@ -945,67 +1022,103 @@ export const TrainingRoster = () => {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
                   <label className="block font-semibold text-slate-700 mb-1">मातृभाषा (Mother Tongue):</label>
                   <input
                     type="text"
                     value={empForm.mother_tongue}
                     onChange={(e) => setEmpForm({...empForm, mother_tongue: e.target.value})}
-                    placeholder="उदा. तमिल, तेलुगु, बंगाली"
+                    placeholder="उदा. मराठी, हिंदी"
                     className="w-full p-2 border border-slate-300 rounded-lg"
                   />
                 </div>
 
                 <div>
-                  <label className="block font-semibold text-slate-700 mb-1">हिंदी ज्ञान स्तर:</label>
+                  <label className="block font-semibold text-slate-700 mb-1">वर्ग (Category): *</label>
+                  <select
+                    value={empForm.employee_category}
+                    onChange={(e) => setEmpForm({...empForm, employee_category: e.target.value})}
+                    className="w-full p-2 border border-slate-300 rounded-lg bg-white"
+                  >
+                    <option value="A">क वर्ग (Category A)</option>
+                    <option value="B">ख वर्ग (Category B)</option>
+                    <option value="C">ग वर्ग (Category C)</option>
+                    <option value="D">घ वर्ग (Category D)</option>
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-700 mb-1">हिंदी ज्ञान स्तर (Level):</label>
                   <select
                     value={empForm.hindi_knowledge_level}
                     onChange={(e) => setEmpForm({...empForm, hindi_knowledge_level: e.target.value})}
                     className="w-full p-2 border border-slate-300 rounded-lg bg-white"
                   >
+                    <option value="पारंगत">पारंगत</option>
+                    <option value="प्रवीणता">प्रवीणता</option>
+                    <option value="कार्यसाधक">कार्यसाधक</option>
                     <option value="Proficient">कार्यसाधक ज्ञान (Proficient)</option>
                     <option value="Working">कामकाजी ज्ञान (Working)</option>
-                    <option value="None">कोई ज्ञान नहीं (None - Training needed)</option>
+                    <option value="None">अपेक्षित (None)</option>
                   </select>
                 </div>
               </div>
 
-              <div className="flex items-center space-x-4 pt-2">
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={empForm.is_typist}
-                    onChange={(e) => setEmpForm({...empForm, is_typist: e.target.checked})}
-                    className="rounded border-slate-300"
-                  />
-                  <span>कंप्यूटर टंकक (Typist)</span>
-                </label>
+              <div>
+                <label className="block font-semibold text-slate-700 mb-1">टिप्पणी (Remarks):</label>
+                <input
+                  type="text"
+                  value={empForm.remarks}
+                  onChange={(e) => setEmpForm({...empForm, remarks: e.target.value})}
+                  placeholder="उदा. प्रस्तावित"
+                  className="w-full p-2 border border-slate-300 rounded-lg"
+                />
+              </div>
 
-                <label className="flex items-center space-x-2 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={empForm.is_stenographer}
-                    onChange={(e) => setEmpForm({...empForm, is_stenographer: e.target.checked})}
-                    className="rounded border-slate-300"
-                  />
-                  <span>आशुलिपिक (Stenographer)</span>
-                </label>
+              <div className="bg-slate-50 p-3 rounded-lg border border-slate-200 space-y-2">
+                <span className="block font-semibold text-slate-700 text-[11px]">कार्यशाला उपस्थिति एवं विशेष योग्यता:</span>
+                <div className="flex flex-wrap items-center gap-4">
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.workshop_23} onChange={(e) => setEmpForm({...empForm, workshop_23: e.target.checked})} className="rounded border-slate-300" />
+                    <span>कार्यशाला 23</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.workshop_24} onChange={(e) => setEmpForm({...empForm, workshop_24: e.target.checked})} className="rounded border-slate-300" />
+                    <span>कार्यशाला 24</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.workshop_25_1} onChange={(e) => setEmpForm({...empForm, workshop_25_1: e.target.checked})} className="rounded border-slate-300" />
+                    <span>कार्यशाला 25 (1)</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.workshop_25_2} onChange={(e) => setEmpForm({...empForm, workshop_25_2: e.target.checked})} className="rounded border-slate-300" />
+                    <span>कार्यशाला 25 (2)</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.is_typist} onChange={(e) => setEmpForm({...empForm, is_typist: e.target.checked})} className="rounded border-slate-300" />
+                    <span>टंकक (Typist)</span>
+                  </label>
+                  <label className="flex items-center space-x-1.5 cursor-pointer">
+                    <input type="checkbox" checked={empForm.is_stenographer} onChange={(e) => setEmpForm({...empForm, is_stenographer: e.target.checked})} className="rounded border-slate-300" />
+                    <span>आशुलिपिक (Steno)</span>
+                  </label>
+                </div>
               </div>
 
               <div className="pt-3 flex justify-end space-x-2 border-t border-slate-200">
                 <button
                   type="button"
                   onClick={() => setIsEmpModalOpen(false)}
-                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50"
+                  className="px-4 py-2 border border-slate-300 rounded-lg text-slate-600 hover:bg-slate-50 cursor-pointer"
                 >
                   रद्द करें
                 </button>
                 <button
                   type="submit"
-                  className="px-5 py-2 bg-rajbhasha-navy text-white rounded-lg hover:bg-slate-800 font-medium"
+                  className="px-5 py-2 bg-rajbhasha-navy text-white rounded-lg hover:bg-slate-800 font-medium cursor-pointer"
                 >
-                  सुरक्षित करें
+                  {editingEmp ? 'परिवर्तन सुरक्षित करें (Save)' : 'सुरक्षित करें'}
                 </button>
               </div>
             </form>
@@ -1275,12 +1388,22 @@ export const TrainingRoster = () => {
                     </p>
                   </div>
                 </div>
-                <button
-                  onClick={() => setIsProfileModalOpen(false)}
-                  className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 cursor-pointer"
-                >
-                  <X className="w-5 h-5" />
-                </button>
+                <div className="flex items-center space-x-2">
+                  <button
+                    type="button"
+                    onClick={() => openEditEmpModal(emp)}
+                    className="px-2.5 py-1 bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold rounded-lg text-[11px] flex items-center space-x-1 cursor-pointer transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    <span>संशोधित करें</span>
+                  </button>
+                  <button
+                    onClick={() => setIsProfileModalOpen(false)}
+                    className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 cursor-pointer"
+                  >
+                    <X className="w-5 h-5" />
+                  </button>
+                </div>
               </div>
 
               {/* Body */}
