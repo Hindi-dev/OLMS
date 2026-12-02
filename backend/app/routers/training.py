@@ -266,7 +266,7 @@ def update_nomination(id: int, nom_up: TrainingNominationUpdate, db: Session = D
     db.refresh(nom)
     return nom
 
-VALID_SERVICE_STATUSES = {"Active", "On Deputation", "Retired", "Transferred"}
+VALID_SERVICE_STATUSES = {"Active", "On Deputation", "Retired", "Transferred", "Technically Resigned"}
 
 
 class ServiceStatusUpdate(BaseModel):
@@ -314,6 +314,7 @@ def get_roster_summary(db: Session = Depends(get_db)):
     st_deputation = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "On Deputation").scalar() or 0
     st_retired = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Retired").scalar() or 0
     st_transferred = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Transferred").scalar() or 0
+    st_tech_resigned = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Technically Resigned").scalar() or 0
 
     pending_nominations = db.query(func.count(TrainingNomination.id)).filter(TrainingNomination.status == "Pending Nomination").scalar() or 0
     under_training = db.query(func.count(TrainingNomination.id)).filter(TrainingNomination.status == "Under Training").scalar() or 0
@@ -331,7 +332,8 @@ def get_roster_summary(db: Session = Depends(get_db)):
             "Active": st_active,
             "On Deputation": st_deputation,
             "Retired": st_retired,
-            "Transferred": st_transferred
+            "Transferred": st_transferred,
+            "Technically Resigned": st_tech_resigned
         },
         "nomination_stats": {
             "pending": pending_nominations,

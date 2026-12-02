@@ -1987,9 +1987,11 @@ export const SectionMaster = () => {
                                       ? 'bg-purple-50 text-purple-800 border-purple-200'
                                       : staff.service_status === 'Retired'
                                       ? 'bg-slate-200 text-slate-800 border-slate-300'
+                                      : staff.service_status === 'Technically Resigned'
+                                      ? 'bg-rose-50 text-rose-800 border-rose-200'
                                       : 'bg-orange-50 text-orange-800 border-orange-200'
                                   }`}>
-                                    {staff.service_status === 'On Deputation' ? 'प्रतिनियुक्ति' : staff.service_status === 'Retired' ? 'सेवानिवृत्त' : 'स्थानांतरित'}
+                                    {staff.service_status === 'On Deputation' ? 'प्रतिनियुक्ति' : staff.service_status === 'Retired' ? 'सेवानिवृत्त' : staff.service_status === 'Technically Resigned' ? 'तकनीकी त्यागपत्र' : 'स्थानांतरित'}
                                   </span>
                                 )}
                               </div>

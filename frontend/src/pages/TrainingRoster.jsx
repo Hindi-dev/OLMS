@@ -524,6 +524,7 @@ export const TrainingRoster = () => {
               <option value="On Deputation">प्रतिनियुक्ति पर (On Deputation - {rosterSummary?.by_service_status?.['On Deputation'] ?? 0})</option>
               <option value="Retired">सेवानिवृत्त (Retired - {rosterSummary?.by_service_status?.Retired ?? 0})</option>
               <option value="Transferred">स्थानांतरित (Transferred - {rosterSummary?.by_service_status?.Transferred ?? 0})</option>
+              <option value="Technically Resigned">तकनीकी त्यागपत्र (Technically Resigned - {rosterSummary?.by_service_status?.['Technically Resigned'] ?? 0})</option>
             </select>
           </div>
 
@@ -603,6 +604,8 @@ export const TrainingRoster = () => {
                       ? 'bg-purple-50 text-purple-800 border-purple-200'
                       : st === 'Retired'
                       ? 'bg-slate-200 text-slate-700 border-slate-300'
+                      : st === 'Technically Resigned'
+                      ? 'bg-rose-50 text-rose-800 border-rose-300'
                       : 'bg-orange-50 text-orange-800 border-orange-200';
                   const avatarCls =
                     emp.employee_category === 'A'
@@ -661,6 +664,7 @@ export const TrainingRoster = () => {
                           <option value="On Deputation">प्रतिनियुक्ति पर</option>
                           <option value="Retired">सेवानिवृत्त</option>
                           <option value="Transferred">स्थानांतरित</option>
+                          <option value="Technically Resigned">तकनीकी त्यागपत्र</option>
                         </select>
 
                         <button
@@ -785,14 +789,17 @@ export const TrainingRoster = () => {
                             ? 'bg-purple-50 text-purple-800 border-purple-300'
                             : emp.service_status === 'Retired'
                             ? 'bg-slate-200 text-slate-800 border-slate-300'
+                            : emp.service_status === 'Technically Resigned'
+                            ? 'bg-rose-50 text-rose-800 border-rose-300'
                             : 'bg-orange-50 text-orange-800 border-orange-300'
                         }`}
-                        title="सेवा स्थिति बदलें (Active / On Deputation / Retired / Transferred)"
+                        title="सेवा स्थिति बदलें (Active / On Deputation / Retired / Transferred / Technically Resigned)"
                       >
                         <option value="Active">कार्यरत (Active)</option>
                         <option value="On Deputation">प्रतिनियुक्ति पर (Deputation)</option>
                         <option value="Retired">सेवानिवृत्त (Retired)</option>
                         <option value="Transferred">स्थानांतरित (Transferred)</option>
+                        <option value="Technically Resigned">तकनीकी त्यागपत्र (Tech. Resigned)</option>
                       </select>
                     </td>
                     <td className="px-4 py-3 text-[10.5px]">
@@ -1294,6 +1301,7 @@ export const TrainingRoster = () => {
                           { val: 'On Deputation', label: 'प्रतिनियुक्ति पर (Deputation)', activeCls: 'bg-purple-600 text-white border-purple-600', idleCls: 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100' },
                           { val: 'Retired', label: 'सेवानिवृत्त (Retired)', activeCls: 'bg-slate-700 text-white border-slate-700', idleCls: 'bg-slate-100 text-slate-800 border-slate-300 hover:bg-slate-200' },
                           { val: 'Transferred', label: 'स्थानांतरित (Transferred)', activeCls: 'bg-orange-600 text-white border-orange-600', idleCls: 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100' },
+                          { val: 'Technically Resigned', label: 'तकनीकी त्यागपत्र (Tech. Resigned)', activeCls: 'bg-rose-600 text-white border-rose-600', idleCls: 'bg-rose-50 text-rose-800 border-rose-200 hover:bg-rose-100' },
                         ].map((opt) => {
                           const isSelected = (emp.service_status || 'Active') === opt.val;
                           return (
