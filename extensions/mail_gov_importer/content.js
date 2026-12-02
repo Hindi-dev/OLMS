@@ -3,15 +3,13 @@
   if (window.__rajbhashaImporterInjected) return;
   window.__rajbhashaImporterInjected = true;
 
-  const API_BASE = "http://localhost:8000";
-
   function showToast(msg, isError = false) {
     let el = document.getElementById("rajbhasha-toast");
     if (!el) {
       el = document.createElement("div");
       el.id = "rajbhasha-toast";
       el.style.cssText =
-        "position:fixed;bottom:76px;right:20px;z-index:2147483647;padding:12px 16px;border-radius:10px;font-family:sans-serif;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,0.25);max-width:340px;line-height:1.4;transition:opacity 0.3s;";
+        "position:fixed;bottom:76px;right:20px;z-index:2147483647;padding:12px 16px;border-radius:10px;font-family:sans-serif;font-size:13px;font-weight:600;box-shadow:0 10px 25px rgba(0,0,0,0.25);max-width:360px;line-height:1.4;transition:opacity 0.3s;";
       document.body.appendChild(el);
     }
     el.style.background = isError ? "#991b1b" : "#0f172a";
@@ -22,25 +20,22 @@
     clearTimeout(window.__rajbhashaToastTimer);
     window.__rajbhashaToastTimer = setTimeout(() => {
       if (el) el.style.opacity = "0";
-    }, 5000);
+    }, 5500);
   }
 
   function findZimbraMessageId() {
-    // 1. Check URL query/hash for id= or msgId=
     const urlStr = window.location.href;
-    const idMatch = urlStr.match(/[?&#](?:id|msgId|mid)=(\d{3,})/i);
+    const idMatch = urlStr.match(/[?&#](?:id|msgId|mid|_uid)=(\d{2,})/i);
     if (idMatch) return idMatch[1];
 
-    // 2. Check selected row or open message container in Zimbra DOM
     const selected = document.querySelector(
-      ".RowSelected[id*='zli__'], .MsgHeaderTable[id], [id^='zv__TV__'][class*='Selected'], [id^='zv__CLV__'][class*='Selected']"
+      ".RowSelected[id*='zli__'], .MsgHeaderTable[id], [id^='zv__TV__'][class*='Selected'], [id^='zv__CLV__'][class*='Selected'], tr.selected[id*='rcmrow']"
     );
     if (selected && selected.id) {
-      const m = selected.id.match(/(\d{3,})/);
+      const m = selected.id.match(/(\d{2,})/);
       if (m) return m[1];
     }
 
-    // 3. Check Zimbra appCtxt if accessible in page context
     try {
       if (window.appCtxt && window.appCtxt.getCurrentController) {
         const ctrl = window.appCtxt.getCurrentController();
@@ -67,18 +62,18 @@
     for (const d of docs) {
       if (!subject) {
         const subjEl = d.querySelector(
-          ".SubjectCol, .MsgHeaderSubject, [class*='Subject'], h2, h1"
+          ".SubjectCol, .MsgHeaderSubject, .subject, [class*='Subject'], h2.subject, h1"
         );
         if (subjEl && subjEl.innerText.trim()) subject = subjEl.innerText.trim();
       }
       if (!sender) {
         const fromEl = d.querySelector(
-          ".MsgHeaderFrom, .addrBubble, [id*='_from'], [class*='From']"
+          ".MsgHeaderFrom, .addrBubble, .rcmContactAddress, [id*='_from'], [class*='From']"
         );
         if (fromEl && fromEl.innerText.trim()) sender = fromEl.innerText.trim();
       }
       const bodyEl = d.querySelector(
-        ".MsgBody, .ZmMailMsgView, [id*='__body'], [class*='msgBody']"
+        ".MsgBody, .ZmMailMsgView, #messagebody, .message-part, [id*='__body'], [class*='msgBody']"
       );
       if (bodyEl && bodyEl.innerText.trim().length > bodyText.length) {
         bodyText = bodyEl.innerText.trim();
@@ -86,10 +81,30 @@
     }
 
     if (!subject && document.title) {
-      subject = document.title.replace(/ - NIC.*$/i, "").trim();
+      subject = document.title.replace(/ - (NIC|Zimbra|Webmail).*$/i, "").trim();
     }
 
     return { subject, sender, bodyText };
+  }
+
+  function sendToBackground(message) {
+    return new Promise((resolve, reject) => {
+      if (!chrome?.runtime?.sendMessage) {
+        reject(new Error("एक्सटेंशन रीलोड करें (chrome://extensions)।"));
+        return;
+      }
+      chrome.runtime.sendMessage(message, (resp) => {
+        if (chrome.runtime.lastError) {
+          reject(new Error(chrome.runtime.lastError.message));
+          return;
+        }
+        if (!resp || !resp.ok) {
+          reject(new Error((resp && resp.error) || "अज्ञात त्रुटि"));
+          return;
+        }
+        resolve(resp.dak);
+      });
+    });
   }
 
   async function importCurrentEmail() {
@@ -102,53 +117,44 @@
     try {
       const msgId = findZimbraMessageId();
       if (msgId) {
-        // Fetch raw .eml directly using authenticated mail.gov.in session
-        const emlUrl = `${window.location.origin}/service/home/~/?auth=co&id=${encodeURIComponent(
-          msgId
-        )}&fmt=eml`;
-        const emlResp = await fetch(emlUrl, { credentials: "include" });
-        if (emlResp.ok) {
-          const blob = await emlResp.blob();
-          if (blob.size > 50) {
-            const fd = new FormData();
-            fd.append("file", blob, `mail_gov_${msgId}.eml`);
-            const apiResp = await fetch(`${API_BASE}/api/dak/import-eml`, {
-              method: "POST",
-              body: fd,
-            });
-            if (!apiResp.ok) {
-              const errJson = await apiResp.json().catch(() => ({}));
-              throw new Error(errJson.detail || `HTTP ${apiResp.status}`);
+        const candidateUrls = [
+          `${window.location.origin}/service/home/~/?auth=co&id=${encodeURIComponent(msgId)}&fmt=eml`,
+          `${window.location.origin}/?_task=mail&_action=viewsource&_uid=${encodeURIComponent(msgId)}&_extwin=1`
+        ];
+        for (const emlUrl of candidateUrls) {
+          try {
+            const emlResp = await fetch(emlUrl, { credentials: "include" });
+            if (emlResp.ok) {
+              const buf = await emlResp.arrayBuffer();
+              if (buf.byteLength > 80) {
+                const dak = await sendToBackground({
+                  type: "IMPORT_EML_BYTES",
+                  filename: `mail_gov_${msgId}.eml`,
+                  bytes: Array.from(new Uint8Array(buf)),
+                });
+                showToast(`✓ डाक सं. ${dak.dak_unique_no} में .eml सफलतापूर्वक आयातित!`);
+                return;
+              }
             }
-            const dak = await apiResp.json();
-            showToast(`✓ डाक सं. ${dak.dak_unique_no} में .eml सफलतापूर्वक आयातित!`);
-            return;
-          }
+          } catch (_) {}
         }
       }
 
-      // Fallback: Extract currently opened email from DOM
       const { subject, sender, bodyText } = extractOpenEmailFromDOM();
       if (!subject && !bodyText) {
         throw new Error("कृपया पहले mail.gov.in में कोई एक ईमेल खोलें (Open an email first)।");
       }
 
-      const jsonResp = await fetch(`${API_BASE}/api/dak/import-webmail-json`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      const dak = await sendToBackground({
+        type: "IMPORT_WEBMAIL_JSON",
+        payload: {
           subject: subject || "mail.gov.in ईमेल",
           sender_name: sender || "NIC वेबमेल प्रेषक",
           sender_email: "",
           body: bodyText || "",
           source_url: window.location.href,
-        }),
+        },
       });
-      if (!jsonResp.ok) {
-        const errJson = await jsonResp.json().catch(() => ({}));
-        throw new Error(errJson.detail || `HTTP ${jsonResp.status}`);
-      }
-      const dak = await jsonResp.json();
       showToast(`✓ डाक सं. ${dak.dak_unique_no} में ईमेल सफलतापूर्वक आयातित!`);
     } catch (err) {
       showToast(`त्रुटि: ${err.message}`, true);
@@ -161,6 +167,7 @@
   }
 
   function injectFloatingButton() {
+    if (window.top !== window.self) return;
     if (document.getElementById("rajbhasha-import-btn")) return;
     const btn = document.createElement("button");
     btn.id = "rajbhasha-import-btn";
