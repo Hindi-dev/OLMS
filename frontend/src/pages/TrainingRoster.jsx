@@ -17,7 +17,12 @@ import {
   Download,
   Upload,
   AlertCircle,
-  Trash2
+  Trash2,
+  Eye,
+  User,
+  Building2,
+  MapPin,
+  Briefcase
 } from 'lucide-react';
 
 export const TrainingRoster = () => {
@@ -37,6 +42,25 @@ export const TrainingRoster = () => {
   const [isNomModalOpen, setIsNomModalOpen] = useState(false);
   const [selectedEmpForNom, setSelectedEmpForNom] = useState(null);
   const [sectionsList, setSectionsList] = useState([]);
+
+  // 1-Click Full Employee Profile Modal
+  const [isProfileModalOpen, setIsProfileModalOpen] = useState(false);
+  const [profileData, setProfileData] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+
+  const openEmployeeProfile = async (emp) => {
+    setIsProfileModalOpen(true);
+    setProfileLoading(true);
+    setProfileData({ employee: emp, sections: [], nominations: [] });
+    try {
+      const data = await api.getEmployeeFullProfile(emp.id);
+      setProfileData(data);
+    } catch (err) {
+      console.error("Failed to fetch full profile:", err);
+    } finally {
+      setProfileLoading(false);
+    }
+  };
 
   // Bulk Import state
   const [isBulkModalOpen, setIsBulkModalOpen] = useState(false);
@@ -393,8 +417,17 @@ export const TrainingRoster = () => {
                       ) : null}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="font-bold text-slate-900 font-devanagari">{emp.name_hi}</div>
-                      <div className="text-[11px] text-slate-400">{emp.name_en}</div>
+                      <button
+                        type="button"
+                        onClick={() => openEmployeeProfile(emp)}
+                        className="text-left group cursor-pointer"
+                        title="एक क्लिक में संपूर्ण विवरण देखें"
+                      >
+                        <div className="font-bold text-slate-900 group-hover:text-rajbhasha-navy group-hover:underline font-devanagari">
+                          {emp.name_hi}
+                        </div>
+                        <div className="text-[11px] text-slate-400">{emp.name_en}</div>
+                      </button>
                     </td>
                     <td className="px-4 py-3">
                       <div className="font-medium text-slate-800">{emp.designation}</div>
@@ -434,12 +467,24 @@ export const TrainingRoster = () => {
                       </div>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <button
-                        onClick={() => openNominationModal(emp)}
-                        className="text-xs bg-rajbhasha-navy hover:bg-slate-800 text-white font-medium px-2.5 py-1 rounded shadow"
-                      >
-                        नामित करें (Nominate)
-                      </button>
+                      <div className="flex items-center justify-end space-x-1.5">
+                        <button
+                          type="button"
+                          onClick={() => openEmployeeProfile(emp)}
+                          className="text-xs bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-200 font-semibold px-2.5 py-1 rounded shadow-2xs inline-flex items-center space-x-1 cursor-pointer transition"
+                          title="एक क्लिक में कर्मचारी का संपूर्ण विवरण देखें"
+                        >
+                          <Eye className="w-3.5 h-3.5 text-indigo-600" />
+                          <span>संपूर्ण विवरण</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openNominationModal(emp)}
+                          className="text-xs bg-rajbhasha-navy hover:bg-slate-800 text-white font-medium px-2.5 py-1 rounded shadow cursor-pointer transition"
+                        >
+                          नामित करें
+                        </button>
+                      </div>
                     </td>
                   </tr>
                   );
@@ -837,6 +882,242 @@ export const TrainingRoster = () => {
           </div>
         </div>
       )}
+
+      {/* Modal: 1-Click Complete Employee Profile (360° View) */}
+      {isProfileModalOpen && profileData?.employee && (() => {
+        const emp = profileData.employee;
+        const assignedSecs = profileData.sections || [];
+        const empNoms = profileData.nominations || [];
+        const catDesc =
+          emp.employee_category === 'A'
+            ? 'क वर्ग (Category A) — मातृभाषा हिंदी / मैट्रिक हिंदी माध्यम'
+            : emp.employee_category === 'B'
+            ? 'ख वर्ग (Category B) — उर्दू / पंजाबी / कश्मीरी आदि'
+            : emp.employee_category === 'C'
+            ? 'ग वर्ग (Category C) — मराठी / गुजराती / बंगाली / उड़िया / असमिया'
+            : 'घ वर्ग (Category D) — दक्षिण भारतीय एवं अन्य भाषाएं';
+
+        return (
+          <div className="fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-2xl max-w-3xl w-full border border-slate-200 overflow-hidden max-h-[92vh] flex flex-col text-xs">
+              {/* Header */}
+              <div className="bg-gradient-to-r from-slate-900 to-rajbhasha-navy text-white px-5 py-4 flex items-center justify-between border-b-2 border-rajbhasha-saffron shrink-0">
+                <div className="flex items-center space-x-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-400 text-slate-900 flex items-center justify-center font-bold text-sm shadow">
+                    <User className="w-5 h-5" />
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-base text-white font-devanagari flex items-center gap-2">
+                      <span>{emp.name_hi}</span>
+                      <span className="bg-white/15 text-amber-300 font-mono text-[11px] px-2 py-0.5 rounded">
+                        क्र.सं. {emp.emp_code}
+                      </span>
+                      {emp.hq_serial_no ? (
+                        <span className="bg-emerald-500/20 text-emerald-200 border border-emerald-400/30 font-mono text-[10.5px] px-2 py-0.5 rounded">
+                          क्रमांक {emp.hq_serial_no}
+                        </span>
+                      ) : null}
+                    </h3>
+                    <p className="text-[11px] text-slate-300 mt-0.5">
+                      {emp.designation} • {emp.department} {emp.name_en ? `• ${emp.name_en}` : ''}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsProfileModalOpen(false)}
+                  className="text-slate-300 hover:text-white p-1 rounded-lg hover:bg-white/10 cursor-pointer"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              {/* Body */}
+              <div className="p-5 overflow-y-auto space-y-4 flex-1 bg-slate-50/50">
+                {profileLoading ? (
+                  <div className="py-8 text-center text-slate-400">संपूर्ण विवरण लोड हो रहा है...</div>
+                ) : (
+                  <>
+                    {/* Identity & Rajbhasha Details */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+                        <div className="font-bold text-slate-800 flex items-center space-x-1.5 border-b border-slate-100 pb-1.5">
+                          <Briefcase className="w-4 h-4 text-rajbhasha-navy" />
+                          <span>कार्यालयीन एवं व्यक्तिगत विवरण</span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-y-2 text-[11.5px]">
+                          <span className="text-slate-500">पदनाम (Designation):</span>
+                          <span className="font-semibold text-slate-900">{emp.designation}</span>
+                          <span className="text-slate-500">स्थान (Location):</span>
+                          <span className="font-semibold text-slate-900 flex items-center gap-1">
+                            <MapPin className="w-3 h-3 text-rose-500" />
+                            {emp.department}
+                          </span>
+                          <span className="text-slate-500">मातृभाषा (Mother Tongue):</span>
+                          <span className="font-semibold text-slate-900">{emp.mother_tongue || '-'}</span>
+                          <span className="text-slate-500">टंकण / आशुलिपि:</span>
+                          <span className="font-semibold text-slate-900">
+                            {emp.is_stenographer ? 'आशुलिपिक (Steno)' : emp.is_typist ? 'टंकक (Typist)' : 'सामान्य'}
+                          </span>
+                          <span className="text-slate-500">टिप्पणी (Remarks):</span>
+                          <span className="font-semibold text-purple-700">{emp.remarks || '-'}</span>
+                        </div>
+                      </div>
+
+                      <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+                        <div className="font-bold text-slate-800 flex items-center space-x-1.5 border-b border-slate-100 pb-1.5">
+                          <Award className="w-4 h-4 text-amber-600" />
+                          <span>राजभाषा एवं हिंदी स्तर विवरण</span>
+                        </div>
+                        <div className="space-y-2 text-[11.5px]">
+                          <div>
+                            <span className="text-slate-500 block text-[10.5px]">राष्ट्रपति आदेश श्रेणी (Category):</span>
+                            <span className="font-bold text-slate-900">{catDesc}</span>
+                          </div>
+                          <div className="flex items-center justify-between pt-1">
+                            <span className="text-slate-500">हिंदी ज्ञान स्तर (Level):</span>
+                            <span className="px-2.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200 font-bold">
+                              {emp.hindi_knowledge_level}
+                            </span>
+                          </div>
+                          <div className="flex items-center justify-between">
+                            <span className="text-slate-500">हिंदी योग्यता (Qualification):</span>
+                            <span className="font-semibold text-slate-800">{emp.hindi_qualification || 'Matriculation'}</span>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Assigned Sections */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+                      <div className="font-bold text-slate-800 flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span className="flex items-center space-x-1.5">
+                          <Building2 className="w-4 h-4 text-indigo-600" />
+                          <span>आवंटित अनुभाग (Assigned Sections)</span>
+                        </span>
+                        <span className="text-[10.5px] font-mono bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-full font-bold">
+                          {assignedSecs.length}
+                        </span>
+                      </div>
+                      {assignedSecs.length === 0 ? (
+                        <p className="text-slate-400 text-[11px] italic">अभी किसी अनुभाग में आवंटित नहीं है।</p>
+                      ) : (
+                        <div className="flex flex-wrap gap-2">
+                          {assignedSecs.map((sec) => (
+                            <div
+                              key={sec.section_id}
+                              className="px-3 py-1.5 rounded-lg bg-indigo-50/70 border border-indigo-200 flex items-center space-x-2"
+                            >
+                              <span className="font-bold text-indigo-950 font-devanagari">{sec.name_hi}</span>
+                              {sec.section_code && (
+                                <span className="text-[10px] font-mono bg-white px-1.5 py-0.2 rounded border border-indigo-200 text-indigo-700">
+                                  {sec.section_code}
+                                </span>
+                              )}
+                              <span className="text-[10px] bg-amber-100 text-amber-900 px-1.5 py-0.2 rounded font-semibold">
+                                {sec.role}
+                              </span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Workshops Attendance */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+                      <div className="font-bold text-slate-800 flex items-center space-x-1.5 border-b border-slate-100 pb-1.5">
+                        <CheckCircle className="w-4 h-4 text-teal-600" />
+                        <span>हिंदी कार्यशाला उपस्थिति (Workshops Attendance)</span>
+                      </div>
+                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                        {[
+                          { label: 'कार्यशाला 2023', val: emp.workshop_23 },
+                          { label: 'कार्यशाला 2024', val: emp.workshop_24 },
+                          { label: 'कार्यशाला 2025 (1)', val: emp.workshop_25_1 },
+                          { label: 'कार्यशाला 2025 (2)', val: emp.workshop_25_2 },
+                        ].map((w, idx) => (
+                          <div
+                            key={idx}
+                            className={`p-2.5 rounded-lg border text-center ${
+                              w.val
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                : 'bg-slate-50 border-slate-200 text-slate-500'
+                            }`}
+                          >
+                            <div className="text-[10.5px] font-semibold">{w.label}</div>
+                            <div className="font-bold mt-1 text-xs">
+                              {w.val ? '✓ उपस्थित (Yes)' : '✗ नहीं (No)'}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Training Nominations History */}
+                    <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
+                      <div className="font-bold text-slate-800 flex items-center justify-between border-b border-slate-100 pb-1.5">
+                        <span className="flex items-center space-x-1.5">
+                          <GraduationCap className="w-4 h-4 text-rajbhasha-navy" />
+                          <span>प्रशिक्षण नामांकन एवं परिणाम (Training History)</span>
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsProfileModalOpen(false);
+                            openNominationModal(emp);
+                          }}
+                          className="text-[11px] bg-rajbhasha-navy hover:bg-slate-800 text-white px-2.5 py-1 rounded-md font-medium cursor-pointer"
+                        >
+                          + नया नामांकन जोड़ें
+                        </button>
+                      </div>
+                      {empNoms.length === 0 ? (
+                        <p className="text-slate-400 text-[11px] italic">कोई प्रशिक्षण नामांकन रिकॉर्ड दर्ज नहीं है।</p>
+                      ) : (
+                        <div className="space-y-2">
+                          {empNoms.map((nom) => (
+                            <div key={nom.id} className="p-2.5 rounded-lg border border-slate-200 bg-slate-50 flex items-center justify-between gap-2">
+                              <div>
+                                <div className="font-bold text-slate-900">{nom.course_name_hi}</div>
+                                <div className="text-[10.5px] text-slate-500">
+                                  {nom.batch_number ? `सत्र: ${nom.batch_number}` : ''} {nom.training_center ? `• ${nom.training_center}` : ''}
+                                </div>
+                                {nom.remarks && <div className="text-[10px] text-slate-600 mt-0.5">{nom.remarks}</div>}
+                              </div>
+                              <div className="text-right shrink-0">
+                                <span className={`px-2 py-0.5 rounded-full text-[10.5px] font-bold border ${
+                                  nom.status === 'Passed'
+                                    ? 'bg-emerald-100 text-emerald-800 border-emerald-300'
+                                    : 'bg-blue-100 text-blue-800 border-blue-300'
+                                }`}>
+                                  {nom.status === 'Passed' ? 'उत्तीर्ण (Passed)' : nom.status}
+                                </span>
+                                {nom.result_grade && (
+                                  <div className="text-[10px] text-emerald-700 font-semibold mt-0.5">ग्रेड: {nom.result_grade}</div>
+                                )}
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+              </div>
+
+              {/* Footer */}
+              <div className="p-3.5 bg-white border-t border-slate-200 flex justify-end shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setIsProfileModalOpen(false)}
+                  className="px-4 py-1.5 bg-slate-700 hover:bg-slate-800 text-white rounded-lg font-medium cursor-pointer"
+                >
+                  बंद करें (Close)
+                </button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
 
     </div>
   );

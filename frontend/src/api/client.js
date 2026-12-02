@@ -51,6 +51,7 @@ export const api = {
   // Training Roster
   getCourses: () => fetchApi('/api/training/courses'),
   getEmployees: (params = '') => fetchApi(`/api/training/employees${params}`),
+  getEmployeeFullProfile: (id) => fetchApi(`/api/training/employees/${id}/full-profile`),
   createEmployee: (data) => fetchApi('/api/training/employees', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
   getNominations: (params = '') => fetchApi(`/api/training/nominations${params}`),
   createNomination: (data) => fetchApi('/api/training/nominations', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data) }),
