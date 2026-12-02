@@ -20,10 +20,12 @@ class EmployeeBase(BaseModel):
     workshop_25_1: Optional[bool] = False
     workshop_25_2: Optional[bool] = False
     remarks: Optional[str] = None
+    service_status: Optional[str] = "Active"
+    status_effective_date: Optional[date] = None
     date_of_joining: Optional[date] = None
     is_active: Optional[bool] = True
 
-    @field_validator('date_of_joining', mode='before')
+    @field_validator('date_of_joining', 'status_effective_date', mode='before')
     @classmethod
     def empty_str_to_none_emp(cls, v):
         if v == "" or (isinstance(v, str) and not v.strip()):
@@ -50,10 +52,12 @@ class EmployeeUpdate(BaseModel):
     workshop_25_1: Optional[bool] = None
     workshop_25_2: Optional[bool] = None
     remarks: Optional[str] = None
+    service_status: Optional[str] = None
+    status_effective_date: Optional[date] = None
     date_of_joining: Optional[date] = None
     is_active: Optional[bool] = None
 
-    @field_validator('date_of_joining', mode='before')
+    @field_validator('date_of_joining', 'status_effective_date', mode='before')
     @classmethod
     def empty_str_to_none_emp_up(cls, v):
         if v == "" or (isinstance(v, str) and not v.strip()):

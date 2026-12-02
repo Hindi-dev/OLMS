@@ -30,6 +30,8 @@ class Employee(Base):
     workshop_25_1 = Column(Boolean, default=False) # कार्यशाला25 (1)
     workshop_25_2 = Column(Boolean, default=False) # कार्यशाला25 (2)
     remarks = Column(String(200), nullable=True)   # टिप्पणी (e.g. प्रस्तावित)
+    service_status = Column(String(50), nullable=False, default="Active") # Active, On Deputation, Retired, Transferred
+    status_effective_date = Column(Date, nullable=True)
     date_of_joining = Column(Date, nullable=True)
     is_active = Column(Boolean, default=True)
     created_at = Column(DateTime, default=datetime.utcnow)

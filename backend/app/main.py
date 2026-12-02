@@ -31,7 +31,9 @@ def _ensure_employee_columns():
         ("workshop_24", "BOOLEAN DEFAULT 0"),
         ("workshop_25_1", "BOOLEAN DEFAULT 0"),
         ("workshop_25_2", "BOOLEAN DEFAULT 0"),
-        ("remarks", "VARCHAR(200)")
+        ("remarks", "VARCHAR(200)"),
+        ("service_status", "VARCHAR(50) DEFAULT 'Active'"),
+        ("status_effective_date", "DATE")
     ]
     with engine.connect() as conn:
         existing = {row[1] for row in conn.execute(text("PRAGMA table_info(employees)"))}

@@ -1,8 +1,10 @@
 from typing import List, Optional
+from datetime import date
 from pathlib import Path
 import shutil
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from fastapi.responses import FileResponse
+from pydantic import BaseModel, field_validator
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from backend.app.database import get_db
@@ -95,6 +97,7 @@ def get_courses(db: Session = Depends(get_db)):
 def get_employees(
     category: Optional[str] = None, # A, B, C, D
     department: Optional[str] = None,
+    service_status: Optional[str] = None,
     search: Optional[str] = None,
     db: Session = Depends(get_db)
 ):
@@ -103,12 +106,15 @@ def get_employees(
         query = query.filter(Employee.employee_category == category.upper())
     if department:
         query = query.filter(Employee.department == department)
+    if service_status:
+        query = query.filter(Employee.service_status == service_status)
     if search:
         s_fmt = f"%{search}%"
         query = query.filter(
             (Employee.name_hi.ilike(s_fmt)) |
             (Employee.name_en.ilike(s_fmt)) |
-            (Employee.emp_code.ilike(s_fmt))
+            (Employee.emp_code.ilike(s_fmt)) |
+            (Employee.designation.ilike(s_fmt))
         )
     return query.order_by(Employee.name_hi.asc()).all()
 
@@ -260,6 +266,42 @@ def update_nomination(id: int, nom_up: TrainingNominationUpdate, db: Session = D
     db.refresh(nom)
     return nom
 
+VALID_SERVICE_STATUSES = {"Active", "On Deputation", "Retired", "Transferred"}
+
+
+class ServiceStatusUpdate(BaseModel):
+    service_status: str
+    status_effective_date: Optional[date] = None
+    remarks: Optional[str] = None
+
+    @field_validator("status_effective_date", mode="before")
+    @classmethod
+    def empty_date_to_none(cls, v):
+        if v == "" or (isinstance(v, str) and not v.strip()):
+            return None
+        return v
+
+
+@router.patch("/employees/{id}/service-status", response_model=EmployeeResponse)
+def update_employee_service_status(id: int, payload: ServiceStatusUpdate, db: Session = Depends(get_db)):
+    if payload.service_status not in VALID_SERVICE_STATUSES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"अमान्य सेवा स्थिति। मान्य विकल्प: {', '.join(sorted(VALID_SERVICE_STATUSES))}"
+        )
+    emp = db.query(Employee).filter(Employee.id == id).first()
+    if not emp:
+        raise HTTPException(status_code=404, detail="Employee not found")
+
+    emp.service_status = payload.service_status
+    emp.status_effective_date = payload.status_effective_date
+    if payload.remarks is not None:
+        emp.remarks = payload.remarks.strip() or None
+    db.commit()
+    db.refresh(emp)
+    return emp
+
+
 @router.get("/roster-summary")
 def get_roster_summary(db: Session = Depends(get_db)):
     total_emp = db.query(func.count(Employee.id)).filter(Employee.is_active == True).scalar() or 0
@@ -267,6 +309,11 @@ def get_roster_summary(db: Session = Depends(get_db)):
     cat_b = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.employee_category == "B").scalar() or 0
     cat_c = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.employee_category == "C").scalar() or 0
     cat_d = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.employee_category == "D").scalar() or 0
+
+    st_active = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Active").scalar() or 0
+    st_deputation = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "On Deputation").scalar() or 0
+    st_retired = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Retired").scalar() or 0
+    st_transferred = db.query(func.count(Employee.id)).filter(Employee.is_active == True, Employee.service_status == "Transferred").scalar() or 0
 
     pending_nominations = db.query(func.count(TrainingNomination.id)).filter(TrainingNomination.status == "Pending Nomination").scalar() or 0
     under_training = db.query(func.count(TrainingNomination.id)).filter(TrainingNomination.status == "Under Training").scalar() or 0
@@ -279,6 +326,12 @@ def get_roster_summary(db: Session = Depends(get_db)):
             "B": cat_b,
             "C": cat_c,
             "D": cat_d
+        },
+        "by_service_status": {
+            "Active": st_active,
+            "On Deputation": st_deputation,
+            "Retired": st_retired,
+            "Transferred": st_transferred
         },
         "nomination_stats": {
             "pending": pending_nominations,

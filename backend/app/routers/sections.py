@@ -22,6 +22,7 @@ class StaffPoolItem(BaseModel):
     assigned_section_id: Optional[int] = None
     assigned_section_name: Optional[str] = None
     is_assigned: bool = False
+    service_status: Optional[str] = "Active"
 
 class AssignStaffRequest(BaseModel):
     name: str
@@ -502,7 +503,8 @@ def get_staff_pool(
             department=emp.department,
             assigned_section_id=sec_id,
             assigned_section_name=sec_name,
-            is_assigned=is_assigned
+            is_assigned=is_assigned,
+            service_status=getattr(emp, "service_status", "Active") or "Active"
         ))
         
     return result

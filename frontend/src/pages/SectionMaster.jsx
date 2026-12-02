@@ -1847,6 +1847,17 @@ export const SectionMaster = () => {
                                 <span className="font-bold text-slate-900 font-devanagari text-[12.5px] truncate">
                                   {staff.name_hi}
                                 </span>
+                                {staff.service_status && staff.service_status !== 'Active' && (
+                                  <span className={`text-[9px] px-1.5 py-0.2 rounded font-bold border ${
+                                    staff.service_status === 'On Deputation'
+                                      ? 'bg-purple-50 text-purple-800 border-purple-200'
+                                      : staff.service_status === 'Retired'
+                                      ? 'bg-slate-200 text-slate-800 border-slate-300'
+                                      : 'bg-orange-50 text-orange-800 border-orange-200'
+                                  }`}>
+                                    {staff.service_status === 'On Deputation' ? 'प्रतिनियुक्ति' : staff.service_status === 'Retired' ? 'सेवानिवृत्त' : 'स्थानांतरित'}
+                                  </span>
+                                )}
                               </div>
 
                               <div className="flex items-center space-x-1.5 mt-0.5">

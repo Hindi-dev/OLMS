@@ -35,6 +35,7 @@ export const TrainingRoster = () => {
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [serviceStatusFilter, setServiceStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
   // Modals
@@ -98,6 +99,7 @@ export const TrainingRoster = () => {
     try {
       let params = [];
       if (categoryFilter) params.push(`category=${categoryFilter}`);
+      if (serviceStatusFilter) params.push(`service_status=${encodeURIComponent(serviceStatusFilter)}`);
       if (searchQuery) params.push(`search=${encodeURIComponent(searchQuery)}`);
       const qs = params.length ? `?${params.join('&')}` : '';
 
@@ -122,7 +124,21 @@ export const TrainingRoster = () => {
 
   useEffect(() => {
     loadData();
-  }, [categoryFilter]);
+  }, [categoryFilter, serviceStatusFilter]);
+
+  const handleServiceStatusChange = async (empId, newStatus) => {
+    try {
+      const updated = await api.updateEmployeeServiceStatus(empId, { service_status: newStatus });
+      setEmployees(prev => prev.map(e => (e.id === empId ? { ...e, service_status: updated.service_status } : e)));
+      if (profileData?.employee?.id === empId) {
+        setProfileData(prev => ({ ...prev, employee: { ...prev.employee, service_status: updated.service_status } }));
+      }
+      const summary = await api.getRosterSummary();
+      setRosterSummary(summary);
+    } catch (err) {
+      alert('सेवा स्थिति बदलने में त्रुटि: ' + err.message);
+    }
+  };
 
   const handleCreateEmp = async (e) => {
     e.preventDefault();
@@ -342,19 +358,36 @@ export const TrainingRoster = () => {
           </button>
         </div>
 
-        <div className="flex items-center space-x-2">
-          <span className="text-slate-500 font-medium">कर्मचारी वर्ग (Category):</span>
-          <select
-            value={categoryFilter}
-            onChange={(e) => setCategoryFilter(e.target.value)}
-            className="py-1.5 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none"
-          >
-            <option value="">सभी वर्ग (All Categories)</option>
-            <option value="A">क वर्ग (Category A - Exempted)</option>
-            <option value="B">ख वर्ग (Category B)</option>
-            <option value="C">ग वर्ग (Category C)</option>
-            <option value="D">घ वर्ग (Category D)</option>
-          </select>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center space-x-2">
+            <span className="text-slate-500 font-medium">सेवा स्थिति:</span>
+            <select
+              value={serviceStatusFilter}
+              onChange={(e) => setServiceStatusFilter(e.target.value)}
+              className="py-1.5 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none"
+            >
+              <option value="">सभी ({rosterSummary?.total_employees || 149})</option>
+              <option value="Active">कार्यरत (Active - {rosterSummary?.by_service_status?.Active ?? 0})</option>
+              <option value="On Deputation">प्रतिनियुक्ति पर (On Deputation - {rosterSummary?.by_service_status?.['On Deputation'] ?? 0})</option>
+              <option value="Retired">सेवानिवृत्त (Retired - {rosterSummary?.by_service_status?.Retired ?? 0})</option>
+              <option value="Transferred">स्थानांतरित (Transferred - {rosterSummary?.by_service_status?.Transferred ?? 0})</option>
+            </select>
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <span className="text-slate-500 font-medium">कर्मचारी वर्ग (Category):</span>
+            <select
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="py-1.5 px-3 rounded-lg border border-slate-300 bg-white text-slate-700 focus:outline-none"
+            >
+              <option value="">सभी वर्ग (All Categories)</option>
+              <option value="A">क वर्ग (Category A - Exempted)</option>
+              <option value="B">ख वर्ग (Category B)</option>
+              <option value="C">ग वर्ग (Category C)</option>
+              <option value="D">घ वर्ग (Category D)</option>
+            </select>
+          </div>
         </div>
 
       </div>
@@ -371,6 +404,7 @@ export const TrainingRoster = () => {
                 <th className="px-4 py-3">वर्ग (Category)</th>
                 <th className="px-4 py-3">मातृभाषा</th>
                 <th className="px-4 py-3">स्तर (Level)</th>
+                <th className="px-4 py-3">सेवा स्थिति (Status)</th>
                 <th className="px-4 py-3">कार्यशाला / टिप्पणी</th>
                 <th className="px-4 py-3 text-right">कार्रवाई</th>
               </tr>
@@ -378,11 +412,11 @@ export const TrainingRoster = () => {
             <tbody className="divide-y divide-slate-100">
               {loading ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">रोस्टर डेटा लोड हो रहा है...</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">रोस्टर डेटा लोड हो रहा है...</td>
                 </tr>
               ) : employees.length === 0 ? (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-slate-400">कोई कर्मचारी रिकॉर्ड नहीं मिला</td>
+                  <td colSpan={9} className="px-4 py-8 text-center text-slate-400">कोई कर्मचारी रिकॉर्ड नहीं मिला</td>
                 </tr>
               ) : (
                 employees.map((emp) => {
@@ -451,6 +485,27 @@ export const TrainingRoster = () => {
                       <span className={`px-2 py-0.5 rounded text-[10.5px] font-semibold ${lvlBadge.cls}`}>
                         {lvlBadge.text}
                       </span>
+                    </td>
+                    <td className="px-4 py-3">
+                      <select
+                        value={emp.service_status || 'Active'}
+                        onChange={(e) => handleServiceStatusChange(emp.id, e.target.value)}
+                        className={`px-2 py-1 rounded-md text-[10.5px] font-bold border cursor-pointer focus:outline-none ${
+                          (emp.service_status || 'Active') === 'Active'
+                            ? 'bg-emerald-50 text-emerald-800 border-emerald-200'
+                            : emp.service_status === 'On Deputation'
+                            ? 'bg-purple-50 text-purple-800 border-purple-300'
+                            : emp.service_status === 'Retired'
+                            ? 'bg-slate-200 text-slate-800 border-slate-300'
+                            : 'bg-orange-50 text-orange-800 border-orange-300'
+                        }`}
+                        title="सेवा स्थिति बदलें (Active / On Deputation / Retired / Transferred)"
+                      >
+                        <option value="Active">कार्यरत (Active)</option>
+                        <option value="On Deputation">प्रतिनियुक्ति पर (Deputation)</option>
+                        <option value="Retired">सेवानिवृत्त (Retired)</option>
+                        <option value="Transferred">स्थानांतरित (Transferred)</option>
+                      </select>
                     </td>
                     <td className="px-4 py-3 text-[10.5px]">
                       <div className="flex flex-wrap gap-1">
@@ -937,6 +992,34 @@ export const TrainingRoster = () => {
                   <div className="py-8 text-center text-slate-400">संपूर्ण विवरण लोड हो रहा है...</div>
                 ) : (
                   <>
+                    {/* Service Status Quick Marker */}
+                    <div className="bg-white p-3.5 rounded-xl border border-slate-200 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                      <div>
+                        <span className="font-bold text-slate-800 text-xs block">सेवा स्थिति (Service Status):</span>
+                        <span className="text-[10.5px] text-slate-500">1-क्लिक में प्रतिनियुक्ति, सेवानिवृत्त या स्थानांतरित चिह्नित करें</span>
+                      </div>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { val: 'Active', label: 'कार्यरत (Active)', activeCls: 'bg-emerald-600 text-white border-emerald-600', idleCls: 'bg-emerald-50 text-emerald-800 border-emerald-200 hover:bg-emerald-100' },
+                          { val: 'On Deputation', label: 'प्रतिनियुक्ति पर (Deputation)', activeCls: 'bg-purple-600 text-white border-purple-600', idleCls: 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100' },
+                          { val: 'Retired', label: 'सेवानिवृत्त (Retired)', activeCls: 'bg-slate-700 text-white border-slate-700', idleCls: 'bg-slate-100 text-slate-800 border-slate-300 hover:bg-slate-200' },
+                          { val: 'Transferred', label: 'स्थानांतरित (Transferred)', activeCls: 'bg-orange-600 text-white border-orange-600', idleCls: 'bg-orange-50 text-orange-800 border-orange-200 hover:bg-orange-100' },
+                        ].map((opt) => {
+                          const isSelected = (emp.service_status || 'Active') === opt.val;
+                          return (
+                            <button
+                              key={opt.val}
+                              type="button"
+                              onClick={() => handleServiceStatusChange(emp.id, opt.val)}
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition cursor-pointer ${isSelected ? opt.activeCls : opt.idleCls}`}
+                            >
+                              {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
                     {/* Identity & Rajbhasha Details */}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                       <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-2xs space-y-2.5">
